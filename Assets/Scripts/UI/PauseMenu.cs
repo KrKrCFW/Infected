@@ -1,4 +1,5 @@
 using System;
+using Infected.Networking;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
@@ -440,6 +441,18 @@ namespace Infected
         private void OnLobbyClicked()
         {
             GameSettings.Save();
+            // Networked session: the host owns the return-to-lobby decision and broadcasts a resync handshake.
+            // A client asks the host instead of loading its own lobby; the host returns everyone together.
+            if (NetcodeStateSync.IsHostAuthority)
+            {
+                NetcodeStateSync.Instance.RequestSessionReset("pause_menu");
+                return;
+            }
+            if (NetcodeStateSync.IsClientReplica)
+            {
+                NetcodeStateSync.Instance.SendLobbyAction("return_to_lobby");
+                return;
+            }
             // ReturnToLobby force-resumes (releasing the lock and restoring timeScale/audio) before loading.
             LobbySession.ReturnToLobby();
         }

@@ -18,6 +18,9 @@ namespace Infected.Networking
         public const string LobbyState = "infected.lobby.state";
         public const string LobbyAction = "infected.lobby.action";
         public const string SceneLoad = "infected.scene.load";
+        public const string RoundFlow = "infected.state.roundflow";
+        public const string SessionReset = "infected.session.reset";
+        public const string SessionResetAck = "infected.session.reset.ack";
     }
 
     [Serializable]
@@ -95,6 +98,44 @@ namespace Infected.Networking
         public bool deploying;
         public int joinedCount;
         public int totalCount;
+        /// <summary>Per-slot ready flags (host LobbyActor.Joined) so clients mirror the host roster pop-in.</summary>
+        public bool[] actorReady;
+    }
+
+    /// <summary>
+    /// Host-authoritative opening/round flow snapshot. Clients mirror stage, completed first tasks, the
+    /// revealed CursedImposter and the match outcome instead of simulating RoundFlowDirector locally.
+    /// </summary>
+    [Serializable]
+    public class RoundFlowStateDto
+    {
+        public int stage;
+        public int firstTasksCompleted;
+        public int firstTasksTotal;
+        public float deployRemaining;
+        public int[] completedPlayerIds;
+        public int infectedPlayerId;
+        public int outcome;
+    }
+
+    /// <summary>
+    /// Host -> client return-to-lobby resync request. Clients reset lobby/session state, load WaitingLobby
+    /// and acknowledge with <see cref="SessionResetAckDto"/> so the host can confirm the clean resync.
+    /// </summary>
+    [Serializable]
+    public class SessionResetDto
+    {
+        public int epoch;
+        public string scene;
+        public string reason;
+    }
+
+    [Serializable]
+    public class SessionResetAckDto
+    {
+        public int epoch;
+        public long clientId;
+        public bool loaded;
     }
 
     [Serializable]

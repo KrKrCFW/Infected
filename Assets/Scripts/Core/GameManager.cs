@@ -211,10 +211,22 @@ namespace Infected
             pendingCycleRestart = true;
         }
 
+        /// <summary>
+        /// Client replica: applies the host's authoritative match outcome. The client never evaluates win
+        /// conditions itself while connected to a host.
+        /// </summary>
+        public void ApplyNetworkOutcome(GameOutcome outcome)
+        {
+            if (!NetcodeStateSync.IsClientReplica) return;
+            SetOutcome(outcome);
+        }
+
         /// <summary>Server-side style evaluation of both win conditions. Safe to call any time.</summary>
         public void EvaluateOutcome()
         {
             if (isRestarting) return;
+            // Networked client replica: the host owns win/lose evaluation; outcome arrives via ApplyNetworkOutcome.
+            if (NetcodeStateSync.IsClientReplica) return;
             if (Outcome != GameOutcome.None) return;
             // No win/lose can settle before the infected role is revealed.
             if (RoundFlowDirector.OpeningInProgress) return;

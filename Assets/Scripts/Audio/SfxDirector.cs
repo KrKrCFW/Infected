@@ -26,6 +26,8 @@ namespace Infected
         [SerializeField, Range(1, 16)] private int maxVoices = DefaultMaxVoices;
 
         private AudioClip[] clips;
+        // True for slots backed by SfxSynth fallback clips (owned/destroyable); false for imported WAV assets.
+        private bool[] generatedClips;
         private AudioSource[] voices;
         private double[] voiceStartedAt;
         private double[] lastPlayedAt;
@@ -159,12 +161,15 @@ namespace Infected
                 {
                     AudioClip clip = clips[i];
                     if (clip == null) continue;
+                    // Imported WAV assets are shared Resources assets; only destroy synth fallbacks we created.
+                    if (generatedClips != null && i < generatedClips.Length && !generatedClips[i]) continue;
                     if (Application.isPlaying) Destroy(clip);
                     else DestroyImmediate(clip);
                 }
             }
 
             clips = null;
+            generatedClips = null;
             voices = null;
             voiceStartedAt = null;
             lastPlayedAt = null;
@@ -295,32 +300,79 @@ namespace Infected
             ready = clips != null && voices != null && voices.Length > 0;
         }
 
+        /// <summary>
+        /// Imported WAV clip name (under Resources/Audio/SFX/) for each SfxId slot that has a real
+        /// asset; null keeps the SfxSynth procedural clip. Enum order is unchanged.
+        /// </summary>
+        private static string ImportedClipName(SfxId id)
+        {
+            switch (id)
+            {
+                case SfxId.TaskComplete: return "SFX_TaskComplete";
+                case SfxId.ContaminationStab: return "SFX_Contamination";
+                case SfxId.HoldComplete: return "SFX_HoldComplete";
+                case SfxId.WireConnect: return "SFX_WireConnect";
+                case SfxId.ErrorBuzz: return "SFX_ErrorBuzz";
+                case SfxId.VentEnter: return "SFX_VentEnter";
+                case SfxId.VentTravel: return "SFX_VentTravel";
+                case SfxId.VentExit: return "SFX_VentExit";
+                case SfxId.ItemPickup: return "SFX_ItemPickup";
+                case SfxId.FlashlightClick: return "SFX_FlashlightClick";
+                default: return null;
+            }
+        }
+
         private void EnsureClips()
         {
             if (clips != null) return;
 
             int count = (int)SfxId.Count;
             AudioClip[] built = new AudioClip[count];
+            bool[] generated = new bool[count];
+            int importedCount = 0;
+            int fallbackCount = 0;
 
             for (int i = 0; i < count; i++)
             {
                 SfxId id = (SfxId)i;
+                string resourceName = ImportedClipName(id);
+                AudioClip imported = resourceName != null ? AudioAssetLibrary.LoadClip(resourceName) : null;
+                if (imported != null)
+                {
+                    built[i] = imported;
+                    generated[i] = false;
+                    importedCount++;
+                    continue;
+                }
+
+                // SfxSynth is only the safe fallback when the real WAV failed to load or has no slot.
                 try
                 {
                     built[i] = SfxSynth.Create(id);
+                    generated[i] = built[i] != null;
                     if (built[i] == null)
                     {
-                        Debug.LogWarning("[SfxDirector] Failed to synthesize clip " + id + ".");
+                        Debug.LogWarning("[SfxDirector] Failed to synthesize fallback clip " + id + ".");
+                    }
+                    else
+                    {
+                        fallbackCount++;
                     }
                 }
                 catch (Exception exception)
                 {
                     built[i] = null;
-                    Debug.LogWarning("[SfxDirector] Failed to synthesize clip " + id + ": " + exception.Message);
+                    generated[i] = false;
+                    Debug.LogWarning("[SfxDirector] Failed to synthesize fallback clip " + id + ": " + exception.Message);
                 }
             }
 
             clips = built;
+            generatedClips = generated;
+            if (importedCount > 0)
+            {
+                Debug.Log("[SfxDirector] Loaded " + importedCount + " imported WAV clip(s); " + fallbackCount + " SfxSynth fallback(s).");
+            }
             lastPlayedAt = new double[count];
             for (int i = 0; i < count; i++) lastPlayedAt[i] = double.NegativeInfinity;
         }

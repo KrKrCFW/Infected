@@ -2,6 +2,7 @@ using System;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Infected.Networking
 {
@@ -125,6 +126,11 @@ namespace Infected.Networking
         private bool overlayAdded;
         private bool serverRegistered;
         private bool clientRegistered;
+        private bool intentionalShutdown;
+        private bool pendingHostLost;
+        private string hostLostReason = string.Empty;
+        private float smokeOfflineQuitTimer;
+        private bool smokeOfflineQuitArmed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoBoot()
@@ -237,11 +243,79 @@ namespace Infected.Networking
 
         private void HandleClientDisconnected(ulong clientId)
         {
+            if (intentionalShutdown) return;
+
+            // Pure client: the only remote peer is the server, so any disconnect callback here means the
+            // host closed the session (or the connection never came up). Schedule a graceful offline return.
+            // (NGO may still report IsConnectedClient == true during the callback, so do not gate on it.)
+            if (client != null && networkManager != null && !networkManager.IsServer)
+            {
+                NotifyHostDisconnected("Host disconnected (client " + clientId + " dropped).");
+                return;
+            }
             Debug.Log("[NetcodeSession] Client disconnected: " + clientId + ".");
+        }
+
+        /// <summary>
+        /// Client-side host-loss handler (called from NetcodeStateSync / the disconnect callback). Defers
+        /// teardown to the next Update so NGO has finished unwinding its callback before Shutdown() runs;
+        /// then Cleanup() restores LocalGameAuthority and the client returns to a fresh offline lobby.
+        /// </summary>
+        public static void NotifyHostDisconnected(string reason)
+        {
+            if (Instance == null) return;
+            if (Instance.config.mode != NetcodeLaunchMode.Client) return;
+            if (Instance.pendingHostLost) return;
+            Instance.pendingHostLost = true;
+            Instance.hostLostReason = string.IsNullOrEmpty(reason) ? "Host disconnected." : reason;
+            Debug.LogWarning("[NetcodeSession] " + Instance.hostLostReason + " Returning to WaitingLobby in offline single-player mode.");
+        }
+
+        private void ReturnToOfflineLobbyAfterHostLoss()
+        {
+            Debug.LogWarning("[NetcodeSession] Host lost (" + hostLostReason + "): cleaning up Netcode session, restoring LocalGameAuthority and reloading WaitingLobby offline.");
+            string reason = hostLostReason;
+            LobbySession.PreferLocalInfected = false;
+            LobbySession.LaunchedFromLobby = false;
+            PauseMenu.ForceResumeIfOpen();
+            Cleanup();
+            Debug.Log("[NetcodeSession] Offline state restored (authority=" + GameAuthority.Current.GetType().Name + ", NetworkedSession=" + DebugCommandGate.NetworkedSession + "); loading WaitingLobby. Reason: " + reason);
+
+            bool smoke = config.smoke;
+            LobbySession.ReturnToLobby();
+            if (smoke)
+            {
+                // Smoke: keep this (now inert) bootstrap alive long enough for the Update quit timer;
+                // SessionActive is false so the overlay and registration paths stay off.
+                smokeOfflineQuitArmed = true;
+                smokeOfflineQuitTimer = 2.0f;
+            }
+            else if (gameObject != null)
+            {
+                Destroy(gameObject);
+            }
         }
 
         private void Update()
         {
+            if (pendingHostLost)
+            {
+                pendingHostLost = false;
+                ReturnToOfflineLobbyAfterHostLoss();
+                return;
+            }
+
+            if (smokeOfflineQuitArmed)
+            {
+                smokeOfflineQuitTimer -= Time.unscaledDeltaTime;
+                if (smokeOfflineQuitTimer <= 0f)
+                {
+                    smokeOfflineQuitArmed = false;
+                    Debug.Log("[NETSMOKE] client smoke complete: host-disconnect cleanup returned to offline lobby in '" + SceneManager.GetActiveScene().name + "', authority=" + GameAuthority.Current.GetType().Name + ".");
+                    Application.Quit();
+                }
+            }
+
             // CustomMessagingManager is created during StartHost/StartClient; register once it is available.
             if (!SessionActive) return;
             if (server != null && !serverRegistered) TryRegisterServer();
@@ -272,6 +346,7 @@ namespace Infected.Networking
 
         private void Cleanup()
         {
+            intentionalShutdown = true;
             if (stateSync != null)
             {
                 if (client != null) client.ReplyReceived -= stateSync.ReportReply;

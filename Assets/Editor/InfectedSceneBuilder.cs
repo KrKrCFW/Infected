@@ -223,12 +223,14 @@ namespace Infected.EditorTools
         {
             LoadOrCreateMaterials();
 
+            // Readable-horror pass: lift the flat ambient/bounce fill a notch so wainscoting, ceiling
+            // grids and doorway silhouettes still read, without flattening the night (flashlight stays essential).
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.27f, 0.25f, 0.28f);
+            RenderSettings.ambientLight = new Color(0.31f, 0.295f, 0.325f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.24f, 0.27f, 0.32f);
-            RenderSettings.fogDensity = 0.026f;
+            RenderSettings.fogDensity = 0.024f;
 
             worldRoot = new GameObject("Environment");
             managersRoot = new GameObject("Managers");
@@ -315,8 +317,9 @@ namespace Infected.EditorTools
             matFruit = MakeMaterial("Fruit", new Color(0.72f, 0.1f, 0.1f), Color.black);
             matVent = MakeMaterial("Vent", new Color(0.19f, 0.18f, 0.21f), Color.black, 0.15f);
             matJerrycan = MakeMaterial("Jerrycan", new Color(0.78f, 0.22f, 0.12f), Color.black, 0.2f);
-            // Visibility pass: strong warm HDR tube emission so fixtures pop against the dark ceiling.
-            matFixture = MakeMaterial("Fixture", new Color(0.90f, 0.86f, 0.74f), new Color(1f, 0.90f, 0.72f) * 2.4f);
+            // Readable-horror pass: brighter warm HDR tube emission so ceiling fixtures read as real light
+            // sources against the dark ceiling and cast a visible wash on the surrounding tiles.
+            matFixture = MakeMaterial("Fixture", new Color(0.96f, 0.93f, 0.84f), new Color(1f, 0.92f, 0.76f) * 3.3f);
             // Bots stay readable at night; BotController retints _Color / _EmissionColor per role via property block.
             matBotBody = MakeMaterial("BotBody", new Color(0.72f, 0.79f, 0.9f), new Color(0.05f, 0.06f, 0.08f) * 1f, 0.12f);
 
@@ -1060,9 +1063,24 @@ namespace Infected.EditorTools
                 element.FindPropertyRelative("sunEuler").vector3Value = profile.sunEuler;
                 element.FindPropertyRelative("moonColor").colorValue = profile.moonColor;
                 element.FindPropertyRelative("moonIntensity").floatValue = profile.moonIntensity;
-                element.FindPropertyRelative("ambientColor").colorValue = profile.ambientColor;
+                // Readable-horror ambient pass (baked into the scene profiles without touching DayCycleManager):
+                // indexes 0..4 = Morning, Day, Dusk, Night, Meeting. Lift bounce fill on the lit phases and give
+                // Night/Meeting a small floor so silhouettes survive, keeping Night clearly the darkest phase.
+                Color ambient = profile.ambientColor;
+                switch (i)
+                {
+                    case 0: ambient *= 1.12f; break;                                   // Morning
+                    case 1: ambient *= 1.14f; break;                                   // Day
+                    case 2: ambient *= 1.22f; ambient.b = Mathf.Max(ambient.b, 0.14f); break; // Dusk
+                    case 3: ambient.r = Mathf.Max(ambient.r * 1.25f, 0.048f);          // Night (small floor)
+                            ambient.g = Mathf.Max(ambient.g * 1.25f, 0.056f);
+                            ambient.b = Mathf.Max(ambient.b * 1.25f, 0.095f); break;
+                    default: ambient *= 1.20f; break;                                  // Meeting
+                }
+                ambient.a = 1f;
+                element.FindPropertyRelative("ambientColor").colorValue = ambient;
                 element.FindPropertyRelative("fogColor").colorValue = profile.fogColor;
-                element.FindPropertyRelative("fogDensity").floatValue = profile.fogDensity;
+                element.FindPropertyRelative("fogDensity").floatValue = i == 3 ? profile.fogDensity * 0.94f : profile.fogDensity;
             }
 
             so.ApplyModifiedPropertiesWithoutUndo();

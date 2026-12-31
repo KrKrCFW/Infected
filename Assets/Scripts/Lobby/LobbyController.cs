@@ -201,6 +201,33 @@ namespace Infected
             countdownRemaining = Mathf.Max(0f, remaining);
         }
 
+        /// <summary>Host helper: per-slot ready flags for the LobbyState broadcast (actors that have joined).</summary>
+        public bool[] GetActorReadyFlags()
+        {
+            if (actors == null) return new bool[0];
+            bool[] flags = new bool[actors.Length];
+            for (int i = 0; i < actors.Length; i++)
+            {
+                flags[i] = actors[i] != null && actors[i].Joined;
+            }
+            return flags;
+        }
+
+        /// <summary>
+        /// Client replica: mirrors host lobby actor ready flags so the waiting lobby populates in step
+        /// with the host instead of the client running its own local join timers. Idempotent per slot.
+        /// </summary>
+        public void ApplyNetworkReadyFlags(bool[] flags)
+        {
+            if (flags == null || actors == null) return;
+            for (int i = 0; i < actors.Length && i < flags.Length; i++)
+            {
+                LobbyActor actor = actors[i];
+                if (actor == null) continue;
+                if (flags[i] && !actor.Joined) actor.Join();
+            }
+        }
+
         /// <summary>Client replica: host broadcast the scene load; deploy together.</summary>
         public void NetworkDeployNow()
         {

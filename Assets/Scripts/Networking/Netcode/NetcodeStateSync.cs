@@ -25,7 +25,17 @@ namespace Infected.Networking
         private const float MoveSendInterval = 1f / 15f;
         private const float CoreSendInterval = 0.25f;
         private const float PhaseSendInterval = 0.25f;
+        private const float RoundFlowSendInterval = 0.25f;
+        private const float ResetAckTimeoutSeconds = 8f;
+        private const float MatchEndReturnDelay = 6f;
         private const int MaxNameLength = 24;
+        private const int SmokeHostIdle = 0;
+        private const int SmokeHostCountdownStarted = 1;
+        private const int SmokeHostInSchool = 2;
+        private const int SmokeHostReturning = 3;
+        private const int SmokeHostBackInLobby = 4;
+        private const int SmokeHostShuttingDown = 5;
+        private const int SmokeHostDone = 6;
 
         public static NetcodeStateSync Instance { get; private set; }
         public static bool IsClientReplica => Instance != null && !Instance.serverRole;
@@ -47,6 +57,7 @@ namespace Infected.Networking
         private float moveTimer;
         private float coreTimer;
         private float phaseTimer;
+        private float roundFlowTimer;
         private bool handlersRegistered;
         private bool helloSent;
         private bool sceneLoadSent;
@@ -55,12 +66,32 @@ namespace Infected.Networking
         private string ownDisplayName = "Player";
         private long lastLoggedRosterCount = -1;
 
+        // Return-to-lobby resync handshake (host tracks epoch + acks; clients ack after loading the lobby).
+        private int resetEpoch;
+        private bool resetInProgress;
+        private string resetReason = string.Empty;
+        private float resetTimer;
+        private readonly HashSet<long> resetAcks = new HashSet<long>();
+        private int lastClientResetEpoch;
+
+        // Host match-end auto-return (networked sessions only): outcome -> delay -> resync handshake.
+        private bool matchEndReturnArmed;
+        private float matchEndReturnTimer;
+
         // Smoke automation (-infectedSmoke): host auto-starts the lobby countdown once 2 players are in the
-        // roster; client submits its first-task command in the school and logs the authoritative reply.
+        // roster; client submits its first-task command in the school and logs the authoritative reply;
+        // host then triggers a return-to-lobby resync and finally drops the session to exercise the client's
+        // host-disconnect cleanup back into an offline lobby.
         private float smokeStartTimer;
         private bool smokeTaskSent;
         private float smokeLogTimer;
         private string lastReplyText = string.Empty;
+        private int smokeHostPhase;
+        private float smokePhaseTimer;
+        private bool smokeClientResetLogged;
+        // Host: school-scene bots register with GameManager in Start() (after sceneLoaded), so the
+        // claimed-slot suppression pass is re-run shortly after the load when the roster is populated.
+        private float hostSlotSuppressTimer;
 
         public IReadOnlyDictionary<long, RosterEntryDto> Roster => roster;
         public int RosterCount => roster.Count;
@@ -103,6 +134,7 @@ namespace Infected.Networking
                 msg.RegisterNamedMessageHandler(NetStateMessages.MoveUp, HandleMoveUp);
                 msg.RegisterNamedMessageHandler(NetStateMessages.CoreUp, HandleCoreUp);
                 msg.RegisterNamedMessageHandler(NetStateMessages.LobbyAction, HandleLobbyAction);
+                msg.RegisterNamedMessageHandler(NetStateMessages.SessionResetAck, HandleSessionResetAck);
             }
             if (clientOnlyRole)
             {
@@ -112,6 +144,8 @@ namespace Infected.Networking
                 msg.RegisterNamedMessageHandler(NetStateMessages.Phase, HandlePhaseMessage);
                 msg.RegisterNamedMessageHandler(NetStateMessages.LobbyState, HandleLobbyStateMessage);
                 msg.RegisterNamedMessageHandler(NetStateMessages.SceneLoad, HandleSceneLoadMessage);
+                msg.RegisterNamedMessageHandler(NetStateMessages.RoundFlow, HandleRoundFlowMessage);
+                msg.RegisterNamedMessageHandler(NetStateMessages.SessionReset, HandleSessionResetMessage);
             }
             handlersRegistered = true;
             Debug.Log("[NetcodeStateSync] handlers registered (" + (serverRole ? "server " : "") + (clientOnlyRole ? "client" : "") + ").");
@@ -133,6 +167,7 @@ namespace Infected.Networking
                             msg.UnregisterNamedMessageHandler(NetStateMessages.MoveUp);
                             msg.UnregisterNamedMessageHandler(NetStateMessages.CoreUp);
                             msg.UnregisterNamedMessageHandler(NetStateMessages.LobbyAction);
+                            msg.UnregisterNamedMessageHandler(NetStateMessages.SessionResetAck);
                         }
                         if (clientOnlyRole)
                         {
@@ -142,6 +177,8 @@ namespace Infected.Networking
                             msg.UnregisterNamedMessageHandler(NetStateMessages.Phase);
                             msg.UnregisterNamedMessageHandler(NetStateMessages.LobbyState);
                             msg.UnregisterNamedMessageHandler(NetStateMessages.SceneLoad);
+                            msg.UnregisterNamedMessageHandler(NetStateMessages.RoundFlow);
+                            msg.UnregisterNamedMessageHandler(NetStateMessages.SessionReset);
                         }
                     }
                     if (networkManager != null)
@@ -156,6 +193,13 @@ namespace Infected.Networking
                 }
             }
             handlersRegistered = false;
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            if (avatarRoot != null)
+            {
+                Destroy(avatarRoot.gameObject);
+                avatarRoot = null;
+            }
+            avatars.Clear();
             if (Instance == this) Instance = null;
         }
 
@@ -199,11 +243,22 @@ namespace Infected.Networking
 
         private void HandleClientDisconnected(ulong clientId)
         {
+            if (clientOnlyRole)
+            {
+                // Client replica: the only remote peer is the host, so any disconnect callback is host loss.
+                // Hand off to the bootstrap for a clean disconnect + offline WaitingLobby return.
+                Debug.LogWarning("[NetcodeStateSync] host disconnect detected on client (client " + clientId + " disconnected); leaving networked replica state.");
+                NetcodeSessionBootstrap.NotifyHostDisconnected("Host disconnected (client " + clientId + " dropped).");
+                return;
+            }
             if (!serverRole) return;
             roster.Remove((long)clientId);
             remoteMoves.Remove((long)clientId);
             remoteCore.Remove((long)clientId);
             DestroyAvatar((long)clientId);
+            resetAcks.Remove((long)clientId);
+            // A client dropping mid-reset must not stall the handshake for everyone else.
+            if (resetInProgress) UpdateHostReset();
             SendRosterToAll();
             Debug.Log("[NetcodeStateSync] client " + clientId + " left roster (" + roster.Count + " entries).");
         }
@@ -246,7 +301,12 @@ namespace Infected.Networking
             return false;
         }
 
-        /// <summary>Host-side ownership handover: a connected client owns the scene slot playerId, so stop bot AI for it.</summary>
+        /// <summary>
+        /// Host-side ownership handover: a connected client owns the scene slot playerId, so stop bot AI
+        /// for the host's copy of that slot and hide its model (the remote client's avatar proxy shows the
+        /// real player). The host keeps the slot's PlayerState registered as the authoritative core state,
+        /// so the GameObject stays active — only AI components and renderers are switched off.
+        /// </summary>
         private void DisableBotForSlot(int playerId)
         {
             GameManager gm = GameManager.Instance;
@@ -264,9 +324,56 @@ namespace Infected.Networking
                 if (nav != null) nav.enabled = false;
                 BotController ctrl = player.GetComponent<BotController>();
                 if (ctrl != null) ctrl.enabled = false;
-                Debug.Log("[NetcodeStateSync] slot " + playerId + " claimed by remote client; bot AI disabled on '" + player.DisplayName + "'.");
+                Renderer[] renderers = player.GetComponentsInChildren<Renderer>(true);
+                for (int r = 0; r < renderers.Length; r++)
+                {
+                    if (renderers[r] != null) renderers[r].enabled = false;
+                }
+                Debug.Log("[NetcodeStateSync] slot " + playerId + " claimed by remote client; bot AI disabled and model hidden on '" + player.DisplayName + "'.");
                 return;
             }
+        }
+
+        /// <summary>Host scene hook: re-applies remote-slot ownership every time the school scene loads.</summary>
+        private void DisableBotsForClaimedSlots()
+        {
+            if (!serverRole || roster.Count == 0) return;
+            foreach (RosterEntryDto entry in roster.Values)
+            {
+                if (entry == null || entry.isHost || !entry.connected) continue;
+                if (entry.clientId == (long)NetworkManager.ServerClientId) continue;
+                DisableBotForSlot(entry.playerId);
+            }
+        }
+
+        /// <summary>
+        /// Client replica: when the school scene loads, disable the local copy of every bot (GameObject
+        /// inactive so its BotMind/BotNavigator/BotController never tick and it never registers with the
+        /// client's GameManager). Host-driven players appear as remote avatars; local round flow is mirrored.
+        /// </summary>
+        private void ApplyClientReplicaSuppression()
+        {
+            if (!clientOnlyRole) return;
+            if (SceneManager.GetActiveScene().name != LobbySession.SchoolSceneName) return;
+            PlayerState[] players = FindObjectsOfType<PlayerState>(true);
+            int disabled = 0;
+            for (int i = 0; i < players.Length; i++)
+            {
+                PlayerState player = players[i];
+                if (player == null || player.IsLocalPlayer) continue;
+                BotMind mind = player.GetComponent<BotMind>();
+                if (mind != null) mind.enabled = false;
+                BotNavigator nav = player.GetComponent<BotNavigator>();
+                if (nav != null) nav.enabled = false;
+                BotController ctrl = player.GetComponent<BotController>();
+                if (ctrl != null) ctrl.enabled = false;
+                if (player.gameObject.activeSelf)
+                {
+                    player.gameObject.SetActive(false);
+                    disabled++;
+                }
+            }
+            Debug.Log("[NetcodeStateSync] client replica: local bot simulation suppressed (" + disabled + " scene bot(s) disabled; host owns bots).");
         }
 
         // ---------------------------------------------------------------- roster
@@ -363,6 +470,7 @@ namespace Infected.Networking
 
         private void SyncProxiesFromRoster()
         {
+            if (avatarRoot == null) return;
             long localClient = networkManager != null ? (long)networkManager.LocalClientId : -1;
             List<long> stale = null;
             foreach (KeyValuePair<long, RemoteAvatar> kv in avatars)
@@ -527,12 +635,28 @@ namespace Infected.Networking
         private void Update()
         {
             if (networkManager == null) return;
+
+            // Host smoke: after the intentional shutdown in phase 4 the NetworkManager is no longer
+            // listening, so the quit timer must tick before the IsListening gate below.
+            if (smokeMode && serverRole && smokeHostPhase == SmokeHostShuttingDown)
+            {
+                smokePhaseTimer += Time.unscaledDeltaTime;
+                if (smokePhaseTimer >= 3.0f)
+                {
+                    smokeHostPhase = SmokeHostDone;
+                    Debug.Log("[NETSMOKE] host smoke complete (connect -> lobby -> deploy -> task reply -> return resync -> disconnect).");
+                    Application.Quit();
+                }
+                return;
+            }
+
             if (!networkManager.IsListening) return;
             if (!handlersRegistered && !RegisterHandlers()) return;
 
             moveTimer -= Time.unscaledDeltaTime;
             coreTimer -= Time.unscaledDeltaTime;
             phaseTimer -= Time.unscaledDeltaTime;
+            roundFlowTimer -= Time.unscaledDeltaTime;
 
             if (serverRole)
             {
@@ -551,7 +675,19 @@ namespace Infected.Networking
                     phaseTimer = PhaseSendInterval;
                     BroadcastPhaseFromHost();
                 }
+                if (roundFlowTimer <= 0f)
+                {
+                    roundFlowTimer = RoundFlowSendInterval;
+                    BroadcastRoundFlowFromHost();
+                }
+                if (hostSlotSuppressTimer > 0f)
+                {
+                    hostSlotSuppressTimer -= Time.unscaledDeltaTime;
+                    if (hostSlotSuppressTimer <= 0f) DisableBotsForClaimedSlots();
+                }
                 UpdateHostLobby();
+                UpdateHostReset();
+                UpdateHostOutcomeReturn();
                 UpdateHostSmoke();
             }
             else if (clientOnlyRole)
@@ -802,6 +938,240 @@ namespace Infected.Networking
             cycle.ApplyNetworkState(dto.day, (GamePhase)dto.phase, dto.remaining, dto.cycleFinished);
         }
 
+        // ---------------------------------------------------------------- round flow (host-only on clients)
+
+        private readonly List<int> roundFlowCompletedBuffer = new List<int>(8);
+
+        private void BroadcastRoundFlowFromHost()
+        {
+            if (!networkManager.IsListening || networkManager.CustomMessagingManager == null) return;
+            RoundFlowDirector director = RoundFlowDirector.Instance;
+            if (director == null) return;
+            director.CopyCompletedPlayerIds(roundFlowCompletedBuffer);
+            RoundFlowStateDto dto = new RoundFlowStateDto
+            {
+                stage = (int)director.Stage,
+                firstTasksCompleted = director.FirstTasksCompleted,
+                firstTasksTotal = director.FirstTasksTotal,
+                deployRemaining = director.DeploySecondsRemaining,
+                completedPlayerIds = roundFlowCompletedBuffer.ToArray(),
+                infectedPlayerId = director.Imposter != null ? director.Imposter.PlayerId : -1,
+                outcome = GameManager.Instance != null ? (int)GameManager.Instance.Outcome : (int)GameOutcome.None
+            };
+            NetMessageCodec.Broadcast(networkManager, NetStateMessages.RoundFlow, JsonUtility.ToJson(dto));
+        }
+
+        private void HandleRoundFlowMessage(ulong senderClientId, FastBufferReader reader)
+        {
+            if (!clientOnlyRole) return;
+            if (!NetMessageCodec.TryReadJson(ref reader, out string json)) return;
+            RoundFlowStateDto dto;
+            try { dto = JsonUtility.FromJson<RoundFlowStateDto>(json); }
+            catch (Exception e) { Debug.LogWarning("[NetcodeStateSync] bad round flow: " + e.Message); return; }
+            if (dto == null) return;
+
+            RoundFlowDirector director = RoundFlowDirector.Instance;
+            if (director != null)
+            {
+                director.ApplyNetworkState(dto.stage, dto.firstTasksCompleted, dto.completedPlayerIds,
+                    dto.infectedPlayerId, dto.deployRemaining);
+            }
+            GameManager gm = GameManager.Instance;
+            if (gm != null)
+            {
+                GameOutcome outcome = (GameOutcome)Mathf.Clamp(dto.outcome, (int)GameOutcome.None, (int)GameOutcome.CursedWon);
+                gm.ApplyNetworkOutcome(outcome);
+            }
+        }
+
+        // ---------------------------------------------------------------- return-to-lobby resync handshake
+
+        /// <summary>
+        /// Host: starts a clean return-to-lobby resync. Resets lobby/session statics on the host, bumps the
+        /// reset epoch, broadcasts <see cref="NetStateMessages.SessionReset"/>, sends a fresh roster and loads
+        /// WaitingLobby. Each client resets its replica state, loads WaitingLobby and acknowledges; the host
+        /// completes the handshake in <see cref="UpdateHostReset"/> once every connected client acked (or the
+        /// ack timeout elapses). Safe to call from the pause menu, on match end, or from a client lobby action.
+        /// </summary>
+        public void RequestSessionReset(string reason)
+        {
+            if (!serverRole || networkManager == null || !networkManager.IsListening) return;
+            if (resetInProgress)
+            {
+                Debug.Log("[NetcodeStateSync] return-to-lobby resync already in progress (epoch " + resetEpoch + ", reason '" + resetReason + "'); ignoring '" + reason + "'.");
+                return;
+            }
+
+            resetInProgress = true;
+            resetEpoch++;
+            resetAcks.Clear();
+            resetReason = string.IsNullOrEmpty(reason) ? "return_to_lobby" : reason;
+            resetTimer = ResetAckTimeoutSeconds;
+            matchEndReturnArmed = false;
+            matchEndReturnTimer = 0f;
+
+            // Reset shared lobby/session state on the host before the fresh lobby scene loads.
+            LobbySession.PreferLocalInfected = false;
+            foreach (RosterEntryDto entry in roster.Values)
+            {
+                if (entry != null) entry.preferLocalInfected = false;
+            }
+            remoteMoves.Clear();
+            remoteCore.Clear();
+            clientSceneLoaded = false;
+            sceneLoadSent = false;
+            foreach (RemoteAvatar avatar in avatars.Values)
+            {
+                if (avatar == null) continue;
+                avatar.hasState = false;
+                if (avatar.root != null) avatar.root.transform.position = new Vector3(0f, -100f, 0f);
+            }
+
+            SessionResetDto dto = new SessionResetDto
+            {
+                epoch = resetEpoch,
+                scene = LobbySession.LobbySceneName,
+                reason = resetReason
+            };
+            NetMessageCodec.Broadcast(networkManager, NetStateMessages.SessionReset, JsonUtility.ToJson(dto));
+            SendRosterToAll();
+
+            int clientCount = 0;
+            foreach (RosterEntryDto entry in roster.Values)
+            {
+                if (entry != null && entry.connected && entry.clientId != (long)NetworkManager.ServerClientId) clientCount++;
+            }
+            Debug.Log("[NetcodeStateSync] return-to-lobby resync epoch " + resetEpoch + " started ('" + resetReason + "'); reset broadcast to " + clientCount + " client(s); roster refreshed.");
+
+            if (clientCount == 0)
+            {
+                resetInProgress = false;
+                Debug.Log("[NetcodeStateSync] return-to-lobby resync epoch " + resetEpoch + " complete (no remote clients).");
+            }
+
+            if (SceneManager.GetActiveScene().name != LobbySession.LobbySceneName)
+            {
+                LobbySession.ReturnToLobby();
+            }
+        }
+
+        private void HandleSessionResetAck(ulong senderClientId, FastBufferReader reader)
+        {
+            if (!serverRole) return;
+            if (!NetMessageCodec.TryReadJson(ref reader, out string json)) return;
+            SessionResetAckDto ack;
+            try { ack = JsonUtility.FromJson<SessionResetAckDto>(json); }
+            catch (Exception e) { Debug.LogWarning("[NetcodeStateSync] bad reset ack: " + e.Message); return; }
+            if (ack == null || ack.epoch != resetEpoch || !resetInProgress) return;
+            if (resetAcks.Add((long)senderClientId))
+            {
+                Debug.Log("[NetcodeStateSync] return-to-lobby resync epoch " + resetEpoch + " ack from client " + senderClientId + " (loaded=" + ack.loaded + ", " + resetAcks.Count + " ack(s)).");
+            }
+            UpdateHostReset();
+        }
+
+        private void UpdateHostReset()
+        {
+            if (!resetInProgress) return;
+            int expected = 0;
+            foreach (RosterEntryDto entry in roster.Values)
+            {
+                if (entry != null && entry.connected && entry.clientId != (long)NetworkManager.ServerClientId) expected++;
+            }
+            if (resetAcks.Count >= expected)
+            {
+                CompleteHostReset("all " + expected + " client(s) acknowledged");
+                return;
+            }
+            resetTimer -= Time.unscaledDeltaTime;
+            if (resetTimer <= 0f)
+            {
+                Debug.LogWarning("[NetcodeStateSync] return-to-lobby resync epoch " + resetEpoch + " timed out waiting for acks (" + resetAcks.Count + "/" + expected + ").");
+                CompleteHostReset("ack timeout with " + resetAcks.Count + "/" + expected);
+            }
+        }
+
+        private void CompleteHostReset(string how)
+        {
+            resetInProgress = false;
+            Debug.Log("[NetcodeStateSync] return-to-lobby resync epoch " + resetEpoch + " complete (" + how + "); host in '" + SceneManager.GetActiveScene().name + "', preference=" + LobbySession.PreferLocalInfected + ".");
+        }
+
+        private void HandleSessionResetMessage(ulong senderClientId, FastBufferReader reader)
+        {
+            if (!clientOnlyRole) return;
+            if (!NetMessageCodec.TryReadJson(ref reader, out string json)) return;
+            SessionResetDto dto;
+            try { dto = JsonUtility.FromJson<SessionResetDto>(json); }
+            catch (Exception e) { Debug.LogWarning("[NetcodeStateSync] bad session reset: " + e.Message); return; }
+            if (dto == null) return;
+            if (dto.epoch < lastClientResetEpoch) return; // stale/duplicate reset epoch
+            lastClientResetEpoch = dto.epoch;
+            string targetScene = string.IsNullOrEmpty(dto.scene) ? LobbySession.LobbySceneName : dto.scene;
+
+            ApplyClientSessionReset(targetScene, dto.reason);
+
+            // Reload the lobby scene even when already there so LobbyController, actors, countdown and
+            // PlayerState start from a clean scene (no stale ready flags or local progress).
+            if (targetScene == LobbySession.LobbySceneName)
+            {
+                LobbySession.ReturnToLobby();
+            }
+
+            SessionResetAckDto ack = new SessionResetAckDto
+            {
+                epoch = dto.epoch,
+                clientId = networkManager != null ? (long)networkManager.LocalClientId : -1,
+                loaded = true
+            };
+            NetMessageCodec.Send(networkManager, NetStateMessages.SessionResetAck, NetworkManager.ServerClientId, JsonUtility.ToJson(ack));
+            Debug.Log("[NetcodeStateSync] client return-to-lobby resync epoch " + dto.epoch + " applied ('" + dto.reason + "'); ack sent; scene='" + SceneManager.GetActiveScene().name + "'.");
+        }
+
+        private void ApplyClientSessionReset(string targetScene, string reason)
+        {
+            clientSceneLoaded = false;
+            ownPlayerId = -1; // re-issued by the host's refreshed roster on the next roster broadcast
+            remoteMoves.Clear();
+            remoteCore.Clear();
+            lastReplyText = string.Empty;
+            foreach (RemoteAvatar avatar in avatars.Values)
+            {
+                if (avatar == null) continue;
+                avatar.hasState = false;
+                if (avatar.root != null) avatar.root.transform.position = new Vector3(0f, -100f, 0f);
+            }
+            // Reset shared lobby/session statics: role preference, ready/joined flags and school launch flag.
+            LobbySession.PreferLocalInfected = false;
+            LobbySession.LaunchedFromLobby = false;
+            Debug.Log("[NetcodeStateSync] client replica session reset ('" + reason + "' -> '" + targetScene + "'): cleared remote moves/core, preference, ready flags and roster identity.");
+        }
+
+        // ---------------------------------------------------------------- host match-end auto return
+
+        private void UpdateHostOutcomeReturn()
+        {
+            if (!serverRole) return;
+            GameManager gm = GameManager.Instance;
+            if (gm == null || SceneManager.GetActiveScene().name != LobbySession.SchoolSceneName || gm.Outcome == GameOutcome.None)
+            {
+                matchEndReturnArmed = false;
+                matchEndReturnTimer = 0f;
+                return;
+            }
+            if (!matchEndReturnArmed)
+            {
+                matchEndReturnArmed = true;
+                matchEndReturnTimer = 0f;
+                Debug.Log("[NetcodeStateSync] match ended (" + gm.Outcome + "); return-to-lobby resync armed in " + MatchEndReturnDelay.ToString("0.0") + "s.");
+            }
+            matchEndReturnTimer += Time.unscaledDeltaTime;
+            if (matchEndReturnTimer >= MatchEndReturnDelay && !resetInProgress)
+            {
+                RequestSessionReset("match_end_" + gm.Outcome);
+            }
+        }
+
         // ---------------------------------------------------------------- lobby & scene
 
         private void HandleLobbyAction(ulong senderClientId, FastBufferReader reader)
@@ -829,6 +1199,10 @@ namespace Infected.Networking
                     if (lobby != null) lobby.CancelCountdown();
                     Debug.Log("[NetcodeStateSync] client " + senderClientId + " requested lobby countdown cancel.");
                     break;
+                case "return_to_lobby":
+                    Debug.Log("[NetcodeStateSync] client " + senderClientId + " requested return to lobby; starting host resync.");
+                    RequestSessionReset("client " + senderClientId + "_return_to_lobby");
+                    break;
             }
         }
 
@@ -845,7 +1219,8 @@ namespace Infected.Networking
                 countdownRemaining = lobby.CountdownRemaining,
                 deploying = lobby.IsDeploying,
                 joinedCount = lobby.JoinedCount,
-                totalCount = lobby.TotalCount
+                totalCount = lobby.TotalCount,
+                actorReady = lobby.GetActorReadyFlags()
             };
             NetMessageCodec.Broadcast(networkManager, NetStateMessages.LobbyState, JsonUtility.ToJson(state));
 
@@ -875,6 +1250,7 @@ namespace Infected.Networking
             if (lobby != null)
             {
                 lobby.ApplyNetworkState(state.countdownActive, state.countdownRemaining, state.joinedCount);
+                lobby.ApplyNetworkReadyFlags(state.actorReady);
             }
         }
 
@@ -912,44 +1288,167 @@ namespace Infected.Networking
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            if (Instance != this) return;
             if (scene.name == LobbySession.LobbySceneName)
             {
                 clientSceneLoaded = false;
                 sceneLoadSent = false;
+                if (clientOnlyRole)
+                {
+                    Debug.Log("[NetcodeStateSync] client lobby ready after resync (preference=" + LobbySession.PreferLocalInfected + ", actor ready flags reset by fresh scene).");
+                }
             }
+
+            if (serverRole && scene.name == LobbySession.SchoolSceneName)
+            {
+                // Host: remote-claimed slots must stay bot-free every time the school scene is (re)loaded.
+                // Defer past Start() (bots register with GameManager there) before disabling their AI.
+                hostSlotSuppressTimer = 0.25f;
+            }
+
+            if (clientOnlyRole)
+            {
+                // Client replica: apply the host-issued identity before any Start() reads PlayerId, then
+                // strip the local copy of host-owned bots so no duplicate simulation exists in the scene.
+                ApplyOwnRosterIdentity();
+                ApplyClientReplicaSuppression();
+            }
+
             // Proxies survive scene loads; refresh their roster labels/visibility for the new scene.
             SyncProxiesFromRoster();
         }
 
         // ---------------------------------------------------------------- smoke automation
 
+        private bool smokeRemoteTaskSeen;
+        private float smokeRemoteTaskHold;
+
         private void UpdateHostSmoke()
         {
             if (!smokeMode || !serverRole) return;
-            if (SceneManager.GetActiveScene().name != LobbySession.LobbySceneName) return;
-            LobbyController lobby = FindObjectOfType<LobbyController>();
-            if (lobby == null) return;
-            if (roster.Count < 2)
+            string scene = SceneManager.GetActiveScene().name;
+
+            switch (smokeHostPhase)
             {
-                smokeStartTimer = 0f;
-                return;
-            }
-            if (lobby.CountdownActive || lobby.IsDeploying) return;
-            smokeStartTimer += Time.unscaledDeltaTime;
-            if (smokeStartTimer >= 2.0f)
-            {
-                smokeStartTimer = 0f;
-                Debug.Log("[NETSMOKE] host roster has " + roster.Count + " players; starting lobby countdown.");
-                lobby.RequestStart();
+                case SmokeHostIdle:
+                    if (scene != LobbySession.LobbySceneName) return;
+                    LobbyController lobby = FindObjectOfType<LobbyController>();
+                    if (lobby == null) return;
+                    if (roster.Count < 2)
+                    {
+                        smokeStartTimer = 0f;
+                        return;
+                    }
+                    if (lobby.CountdownActive || lobby.IsDeploying) return;
+                    smokeStartTimer += Time.unscaledDeltaTime;
+                    if (smokeStartTimer >= 2.0f)
+                    {
+                        smokeStartTimer = 0f;
+                        Debug.Log("[NETSMOKE] host roster has " + roster.Count + " players; starting lobby countdown.");
+                        lobby.RequestStart();
+                        smokeHostPhase = SmokeHostCountdownStarted;
+                    }
+                    break;
+
+                case SmokeHostCountdownStarted:
+                    if (scene == LobbySession.SchoolSceneName)
+                    {
+                        smokeHostPhase = SmokeHostInSchool;
+                        smokePhaseTimer = 0f;
+                        smokeRemoteTaskSeen = false;
+                        smokeRemoteTaskHold = 0f;
+                        Debug.Log("[NETSMOKE] host in school; waiting for remote first-task completion.");
+                    }
+                    break;
+
+                case SmokeHostInSchool:
+                    smokePhaseTimer += Time.unscaledDeltaTime;
+                    RoundFlowDirector director = RoundFlowDirector.Instance;
+                    int remotePid = -1;
+                    foreach (RosterEntryDto entry in roster.Values)
+                    {
+                        if (entry != null && !entry.isHost && entry.connected)
+                        {
+                            remotePid = entry.playerId;
+                            break;
+                        }
+                    }
+                    bool remoteDone = director != null && remotePid >= 0 && director.IsFirstTaskDone(remotePid);
+                    if (remoteDone && !smokeRemoteTaskSeen)
+                    {
+                        smokeRemoteTaskSeen = true;
+                        smokeRemoteTaskHold = 0.8f;
+                        Debug.Log("[NETSMOKE] host saw remote first task done for playerId " + remotePid + " (firstTasks=" + (director != null ? director.FirstTasksCompleted : -1) + "); return resync in 0.8s.");
+                    }
+                    if (smokeRemoteTaskSeen)
+                    {
+                        smokeRemoteTaskHold -= Time.unscaledDeltaTime;
+                        if (smokeRemoteTaskHold <= 0f)
+                        {
+                            Debug.Log("[NETSMOKE] host triggering return-to-lobby resync after remote task reply.");
+                            smokeHostPhase = SmokeHostReturning;
+                            smokePhaseTimer = 0f;
+                            RequestSessionReset("smoke_test");
+                        }
+                    }
+                    else if (smokePhaseTimer > 18f)
+                    {
+                        Debug.LogWarning("[NETSMOKE] host timed out waiting for remote first task; triggering return-to-lobby resync anyway.");
+                        smokeHostPhase = SmokeHostReturning;
+                        smokePhaseTimer = 0f;
+                        RequestSessionReset("smoke_timeout");
+                    }
+                    break;
+
+                case SmokeHostReturning:
+                    smokePhaseTimer += Time.unscaledDeltaTime;
+                    if (scene == LobbySession.LobbySceneName && !resetInProgress)
+                    {
+                        LobbyController returnedLobby = FindObjectOfType<LobbyController>();
+                        Debug.Log("[NETSMOKE] host back in lobby after resync (epoch " + resetEpoch + ", preference=" + LobbySession.PreferLocalInfected
+                            + ", lobby joined=" + (returnedLobby != null ? returnedLobby.JoinedCount : -1) + "/" + (returnedLobby != null ? returnedLobby.TotalCount : -1)
+                            + ", roster=" + roster.Count + ").");
+                        smokeHostPhase = SmokeHostBackInLobby;
+                        smokePhaseTimer = 0f;
+                    }
+                    else if (smokePhaseTimer > 12f)
+                    {
+                        Debug.LogWarning("[NETSMOKE] host resync wait timed out (resetInProgress=" + resetInProgress + ", scene=" + scene + ").");
+                        smokeHostPhase = SmokeHostBackInLobby;
+                        smokePhaseTimer = 0f;
+                    }
+                    break;
+
+                case SmokeHostBackInLobby:
+                    smokePhaseTimer += Time.unscaledDeltaTime;
+                    if (smokePhaseTimer >= 2.0f)
+                    {
+                        Debug.Log("[NETSMOKE] host disconnecting session to exercise client host-disconnect cleanup.");
+                        smokeHostPhase = SmokeHostShuttingDown;
+                        smokePhaseTimer = 0f;
+                        if (networkManager != null && networkManager.IsListening) networkManager.Shutdown();
+                    }
+                    break;
             }
         }
 
         private void UpdateClientSmoke()
         {
             if (!smokeMode || !clientOnlyRole) return;
+            string scene = SceneManager.GetActiveScene().name;
+
+            if (scene == LobbySession.LobbySceneName && smokeTaskSent && !smokeClientResetLogged)
+            {
+                smokeClientResetLogged = true;
+                LobbyController lobby = FindObjectOfType<LobbyController>();
+                Debug.Log("[NETSMOKE] client back in lobby after resync (preference=" + LobbySession.PreferLocalInfected
+                    + ", joined=" + (lobby != null ? lobby.JoinedCount : -1) + "/" + (lobby != null ? lobby.TotalCount : -1)
+                    + ", roster=" + roster.Count + ", ownPlayerId=" + ownPlayerId + ").");
+            }
+
             if (smokeTaskSent) return;
             if (ownPlayerId < 0) return;
-            if (SceneManager.GetActiveScene().name != LobbySession.SchoolSceneName) return;
+            if (scene != LobbySession.SchoolSceneName) return;
             RoundFlowDirector director = RoundFlowDirector.Instance;
             if (director == null || director.Stage != RoundFlowStage.FirstTasks) return;
 

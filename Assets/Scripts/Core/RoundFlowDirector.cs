@@ -38,6 +38,12 @@ namespace Infected
         private bool holdingDayCycle;
         private bool autoAdvanceBeforeHold;
 
+        // Networked client replica: host owns stage transitions, first-task ledger, reveal and outcome.
+        // The replica never runs BeginDeployment locally; it mirrors ApplyNetworkState snapshots and only
+        // performs local presentation (control lock, own-spawn teleport, station visuals, HUD events).
+        private bool clientReplica;
+        private bool clientStateApplied;
+
         public static RoundFlowDirector Instance { get; private set; }
 
         public RoundFlowStage Stage { get; private set; } = RoundFlowStage.Deploying;
@@ -77,6 +83,16 @@ namespace Infected
                 controlLock = PlayerState.LocalPlayer.GetComponent<PlayerControlLock>();
             }
             if (gameManager != null) gameManager.RoundRestarted += HandleRoundRestarted;
+
+            clientReplica = NetcodeStateSync.IsClientReplica;
+            if (clientReplica)
+            {
+                // Host-only round flow: no local deployment, station reset, bot timing or role deal.
+                pendingBegin = false;
+                Debug.Log("[RoundFlow] Client replica: host owns deployment/first-task/reveal; local RoundFlowDirector simulation suppressed.");
+                return;
+            }
+
             Debug.Log($"[RoundFlow] Entry: {(LobbySession.LaunchedFromLobby ? "from waiting lobby" : "direct school scene")}.");
             pendingBegin = true;
         }
@@ -100,6 +116,7 @@ namespace Infected
 
         private void LateUpdate()
         {
+            if (clientReplica) return;
             if (pendingBegin)
             {
                 pendingBegin = false;
@@ -112,6 +129,134 @@ namespace Infected
                 deployTimer -= Time.deltaTime;
                 if (deployTimer <= 0f) BeginFirstTasks();
             }
+        }
+
+        // ------------------------------------------------------------------ networked client replica
+
+        /// <summary>
+        /// Client replica: mirrors the host's authoritative opening/round flow snapshot. Rebuilds the
+        /// first-task ledger and station visuals from the completed player ids, switches stage, and on a
+        /// fresh Deploying snapshot teleports the local player to its host-issued spawn slot and holds input
+        /// until FirstTasks. Raises the same StageChanged / InfectedRevealed events the local host path does.
+        /// </summary>
+        public void ApplyNetworkState(int networkStage, int networkFirstTasksCompleted, int[] completedPlayerIds,
+            int infectedPlayerId, float deployRemaining)
+        {
+            if (!clientReplica) return;
+
+            RoundFlowStage nextStage = (RoundFlowStage)Mathf.Clamp(networkStage, (int)RoundFlowStage.Deploying, (int)RoundFlowStage.Revealed);
+            bool firstEntry = !clientStateApplied;
+            bool stageChanged = nextStage != Stage;
+            clientStateApplied = true;
+
+            // First-task ledger + station visuals are rebuilt from the host array, so a missed snapshot can
+            // never leave stale "done" flags on the replica.
+            firstTaskDone.Clear();
+            int completedCount = 0;
+            if (firstTaskStations != null)
+            {
+                for (int i = 0; i < firstTaskStations.Length; i++)
+                {
+                    FirstTaskStation station = firstTaskStations[i];
+                    if (station == null) continue;
+                    bool done = completedPlayerIds != null && ContainsId(completedPlayerIds, station.AssignedPlayerId);
+                    firstTaskDone[station.AssignedPlayerId] = done;
+                    station.SetCompleted(done);
+                    if (done) completedCount++;
+                }
+            }
+            FirstTasksCompleted = Mathf.Clamp(networkFirstTasksCompleted > 0 ? networkFirstTasksCompleted : completedCount, 0, FirstTasksTotal);
+            deployTimer = Mathf.Max(0f, deployRemaining);
+
+            if (nextStage == RoundFlowStage.Revealed && infectedPlayerId >= 0)
+            {
+                PlayerState resolved = FindPlayerById(infectedPlayerId);
+                if (resolved != null) Imposter = resolved;
+            }
+
+            if (!firstEntry && !stageChanged) return;
+
+            Stage = nextStage;
+            if (nextStage == RoundFlowStage.Deploying)
+            {
+                Imposter = null;
+                if (controlLock == null && PlayerState.LocalPlayer != null)
+                {
+                    controlLock = PlayerState.LocalPlayer.GetComponent<PlayerControlLock>();
+                }
+                if (controlLock != null) controlLock.Acquire(this, ControlLockFlags.ModalTask);
+                TeleportLocalReplica();
+                Sfx.Play(SfxId.VentTravel, 0.75f, 0.78f);
+            }
+            else
+            {
+                if (controlLock != null) controlLock.Release(this);
+                if (nextStage == RoundFlowStage.FirstTasks)
+                {
+                    Sfx.Play(SfxId.UiOpen, 0.7f, 1.1f);
+                }
+                else if (nextStage == RoundFlowStage.Revealed)
+                {
+                    Sfx.Play(SfxId.ContaminationStab, 0.9f);
+                }
+            }
+
+            Debug.Log($"[RoundFlow] Client replica stage -> {Stage} (first tasks {FirstTasksCompleted}/{FirstTasksTotal}).");
+            StageChanged?.Invoke(Stage);
+            if (nextStage == RoundFlowStage.Revealed) InfectedRevealed?.Invoke(Imposter);
+        }
+
+        /// <summary>Host helper: copies the player ids whose first task the host has accepted.</summary>
+        public void CopyCompletedPlayerIds(List<int> buffer)
+        {
+            if (buffer == null) return;
+            buffer.Clear();
+            if (firstTaskStations == null) return;
+            for (int i = 0; i < firstTaskStations.Length; i++)
+            {
+                FirstTaskStation station = firstTaskStations[i];
+                if (station == null) continue;
+                if (IsFirstTaskDone(station.AssignedPlayerId)) buffer.Add(station.AssignedPlayerId);
+            }
+        }
+
+        private static bool ContainsId(int[] ids, int value)
+        {
+            for (int i = 0; i < ids.Length; i++)
+            {
+                if (ids[i] == value) return true;
+            }
+            return false;
+        }
+
+        private static PlayerState FindPlayerById(int playerId)
+        {
+            if (playerId < 0) return null;
+            GameManager gm = GameManager.Instance;
+            if (gm != null)
+            {
+                IReadOnlyList<PlayerState> players = gm.Players;
+                for (int i = 0; i < players.Count; i++)
+                {
+                    if (players[i] != null && players[i].PlayerId == playerId) return players[i];
+                }
+            }
+            PlayerState local = PlayerState.LocalPlayer;
+            return local != null && local.PlayerId == playerId ? local : null;
+        }
+
+        private void TeleportLocalReplica()
+        {
+            PlayerState local = PlayerState.LocalPlayer;
+            if (local == null || spawnPositions == null || spawnPositions.Length == 0) return;
+            int id = local.PlayerId;
+            NetcodeStateSync sync = NetcodeStateSync.Instance;
+            if (sync != null && sync.OwnPlayerId >= 0) id = sync.OwnPlayerId;
+            int index = Mathf.Clamp(id, 0, spawnPositions.Length - 1);
+            float yaw = spawnYaws != null && spawnYaws.Length > 0
+                ? spawnYaws[Mathf.Clamp(index, 0, spawnYaws.Length - 1)]
+                : 0f;
+            TeleportLocal(local, spawnPositions[index], yaw);
         }
 
         // ------------------------------------------------------------------ stages

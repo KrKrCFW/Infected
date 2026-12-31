@@ -151,6 +151,13 @@ namespace Infected
         public void Tick(float dt)
         {
             if (state == null || controller == null) return;
+            // Networked client replica: bots are host-only; the client never runs bot cognition or relays.
+            if (NetcodeStateSync.IsClientReplica)
+            {
+                if (controller.HasGoal) controller.CancelGoal();
+                controller.SetWorking(false);
+                return;
+            }
             SyncServices();
 
             DecaySuspicion(dt);

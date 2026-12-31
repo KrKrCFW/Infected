@@ -109,7 +109,10 @@ namespace Infected
         private AudioSource sfxSource;
         private AudioSource ghostSource;
         private AudioClip[] bonkClips = new AudioClip[0];
+        // Tracks which bonk slots/cough are procedural fallbacks we own and must destroy (imported WAVs are shared).
+        private bool[] bonkClipsOwned = new bool[0];
         private AudioClip coughClip;
+        private bool coughClipOwned;
         private AudioClip ghostHumClip;
 
         private float yaw;
@@ -276,8 +279,14 @@ namespace Infected
             if (prop != null) Destroy(prop);
             for (int i = 0; i < propMaterials.Count; i++) if (propMaterials[i] != null) Destroy(propMaterials[i]);
             propMaterials.Clear();
-            if (bonkClips != null) { for (int i = 0; i < bonkClips.Length; i++) if (bonkClips[i] != null) Destroy(bonkClips[i]); }
-            if (coughClip != null) Destroy(coughClip);
+            if (bonkClips != null)
+            {
+                for (int i = 0; i < bonkClips.Length; i++)
+                {
+                    if (bonkClips[i] != null && bonkClipsOwned != null && i < bonkClipsOwned.Length && bonkClipsOwned[i]) Destroy(bonkClips[i]);
+                }
+            }
+            if (coughClip != null && coughClipOwned) Destroy(coughClip);
             if (ghostHumClip != null) Destroy(ghostHumClip);
         }
 
@@ -358,8 +367,39 @@ namespace Infected
             return part.transform;
         }
 
+        /// <summary>
+        /// Instantiates an imported Y-up SM_ viewmodel from Resources/Art/Models under the prop root.
+        /// Pivot contract: models are authored base-centre; localPosition/locEuler/uniformScale place the grip
+        /// in the hand. Returns false when the model is missing so the primitive builder stays as fallback.
+        /// </summary>
+        private bool TryBuildImportedProp(string modelName, Vector3 localPosition, Vector3 localEuler, float uniformScale)
+        {
+            GameObject prefab = AudioAssetLibrary.LoadModel(modelName);
+            if (prefab == null) return false;
+
+            GameObject model = Instantiate(prefab, prop.transform);
+            model.name = modelName;
+            model.transform.localPosition = localPosition;
+            model.transform.localRotation = Quaternion.Euler(localEuler);
+            model.transform.localScale = Vector3.one * Mathf.Max(0.01f, uniformScale);
+
+            Collider[] colliders = model.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++) if (colliders[i] != null) colliders[i].enabled = false;
+            Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null) continue;
+                renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderers[i].receiveShadows = false;
+            }
+            return true;
+        }
+
         private void BuildBaseballBat()
         {
+            // Imported SM_BaseballBat: 0.87 m along +Y from the grip-base pivot; scale 0.55 -> 0.48 m held prop.
+            if (TryBuildImportedProp("SM_BaseballBat", new Vector3(0f, -0.27f, 0f), new Vector3(0f, 0f, -4f), 0.55f)) return;
+
             Color wood = new Color(0.82f, 0.62f, 0.34f);
             Color grip = new Color(0.28f, 0.16f, 0.09f);
             AddPart(PrimitiveType.Cylinder, new Vector3(0f, 0.16f, 0f), Vector3.zero, new Vector3(0.085f, 0.26f, 0.085f), wood);
@@ -369,6 +409,9 @@ namespace Infected
 
         private void BuildRubberChicken()
         {
+            // Imported SM_RubberChicken: 0.50 m tall, beak facing +Z forward, feet at the pivot; scale 0.55.
+            if (TryBuildImportedProp("SM_RubberChicken", new Vector3(0f, -0.10f, 0f), Vector3.zero, 0.55f)) return;
+
             Color yellow = new Color(0.98f, 0.86f, 0.12f);
             Color beak = new Color(1f, 0.48f, 0.08f);
             Color red = new Color(0.82f, 0.12f, 0.12f);
@@ -383,6 +426,9 @@ namespace Infected
 
         private void BuildFoamHammer()
         {
+            // Imported SM_FoamHammer: 0.42 m tall, head spanned along local X, handle along +Y; scale 0.62.
+            if (TryBuildImportedProp("SM_FoamHammer", new Vector3(0f, -0.14f, 0f), new Vector3(0f, 0f, 4f), 0.62f)) return;
+
             Color handle = new Color(0.45f, 0.28f, 0.14f);
             Color foam = new Color(0.25f, 0.78f, 0.95f);
             AddPart(PrimitiveType.Cylinder, new Vector3(0f, -0.08f, 0f), Vector3.zero, new Vector3(0.06f, 0.22f, 0.06f), handle);
@@ -978,20 +1024,46 @@ namespace Infected
         // ------------------------------------------------------------------ Procedural audio
         private void BuildAudioClips()
         {
-            // Per-prop bonk voices: 0 bat = deep BONK, 1 rubber chicken = squeak, 2 foam hammer = boing, 3 textbook = whack.
+            // Per-prop bonk voices: 0 bat = SFX_Bonk, 1 rubber chicken = SFX_Squeak, 2 foam hammer = SFX_Boing,
+            // 3 textbook = procedural whack. Imported WAVs come from Resources/Audio/SFX; the procedural synth
+            // stays as a safe fallback if a clip fails to load.
             bonkClips = new AudioClip[4];
-            bonkClips[0] = MakeBonkClip("Classmate_BonkBat", 0.24f, 0);
-            bonkClips[1] = MakeBonkClip("Classmate_SqueakChicken", 0.26f, 1);
-            bonkClips[2] = MakeBonkClip("Classmate_BoingHammer", 0.40f, 2);
+            bonkClipsOwned = new bool[4];
+            bonkClips[0] = LoadImportedOrSynthesize("SFX_Bonk", "Classmate_BonkBat", 0.24f, 0, out bonkClipsOwned[0]);
+            bonkClips[1] = LoadImportedOrSynthesize("SFX_Squeak", "Classmate_SqueakChicken", 0.26f, 1, out bonkClipsOwned[1]);
+            bonkClips[2] = LoadImportedOrSynthesize("SFX_Boing", "Classmate_BoingHammer", 0.40f, 2, out bonkClipsOwned[2]);
             bonkClips[3] = MakeBonkClip("Classmate_WhackBook", 0.16f, 3);
+            bonkClipsOwned[3] = true;
 
-            coughClip = MakeAudioClip("Classmate_Cough", 0.44f, MakeCoughSamples);
+            AudioClip importedCough = AudioAssetLibrary.LoadClip("SFX_Cough");
+            if (importedCough != null)
+            {
+                coughClip = importedCough;
+                coughClipOwned = false;
+            }
+            else
+            {
+                coughClip = MakeAudioClip("Classmate_Cough", 0.44f, MakeCoughSamples);
+                coughClipOwned = true;
+            }
             ghostHumClip = MakeAudioClip("Classmate_GhostHum", 3.0f, MakeGhostHumSamples);
             if (ghostSource != null && ghostHumClip != null)
             {
                 ghostSource.clip = ghostHumClip;
                 ghostSource.Play();
             }
+        }
+
+        private static AudioClip LoadImportedOrSynthesize(string resourceName, string fallbackName, float duration, int kind, out bool owned)
+        {
+            AudioClip imported = AudioAssetLibrary.LoadClip(resourceName);
+            if (imported != null)
+            {
+                owned = false;
+                return imported;
+            }
+            owned = true;
+            return MakeBonkClip(fallbackName, duration, kind);
         }
 
         private delegate void SampleWriter(float[] samples, int rate, float duration);

@@ -13,6 +13,7 @@ namespace Infected.EditorTools
     public partial class InfectedSceneBuilder
     {
         private const string PropModelFolder = "Assets/Models/Props/Grab3D";
+        private const string ArtModelFolder = "Assets/Art/Models";
         private const string ModelPropPrefix = "ModelProp_";
         // Added to yaw around the base-rotated up axis; 0 assumes the model front lies on local +Z after
         // Quaternion.Euler(-90, 0, 0). Set to 180 (or 90/270) if a source model turns out to face backwards.
@@ -100,6 +101,75 @@ namespace Infected.EditorTools
             return instance;
         }
 
+        /// <summary>
+        /// Instantiates one of the pipeline-exported SM_* props from Assets/Art/Models. Unlike the Grab3D
+        /// set these FBX files are already exported Y-up with baked space transform (Unity rotation zero,
+        /// scale one), so no -90 degree X base rotation is applied; yaw turns the model front (+Z) around Y.
+        /// Target height scales the model uniformly to fit the spot; bottom rests on the parent's floor plane.
+        /// </summary>
+        private static GameObject PlaceArtModel(string modelFileName, Transform parent, Vector3 position,
+            float yaw, float targetHeight, bool addCollider)
+        {
+            string baseName = System.IO.Path.GetFileNameWithoutExtension(modelFileName ?? string.Empty);
+            if (string.IsNullOrEmpty(baseName)) return null;
+            string assetPath = $"{ArtModelFolder}/{baseName}.fbx";
+
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+            if (prefab == null)
+            {
+                Debug.LogWarning($"[InfectedSceneBuilder] Art model missing at {assetPath}; skipping '{baseName}'.");
+                return null;
+            }
+
+            GameObject instance = PrefabUtility.InstantiatePrefab(prefab) as GameObject;
+            if (instance == null)
+            {
+                Debug.LogWarning($"[InfectedSceneBuilder] Could not instantiate art model {assetPath}; skipping.");
+                return null;
+            }
+
+            instance.name = ModelPropPrefix + baseName;
+            if (parent != null) instance.transform.SetParent(parent, false);
+            instance.transform.localPosition = Vector3.zero;
+            instance.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            instance.transform.localScale = Vector3.one;
+
+            Bounds bounds;
+            if (!TryComputePropBounds(instance, out bounds))
+            {
+                Debug.LogWarning($"[InfectedSceneBuilder] Art model {assetPath} has no usable renderer bounds; skipping.");
+                Object.DestroyImmediate(instance);
+                return null;
+            }
+
+            float scale = targetHeight > 0f && bounds.size.y > 0.0001f ? targetHeight / bounds.size.y : 1f;
+            instance.transform.localScale = new Vector3(scale, scale, scale);
+
+            if (!TryComputePropBounds(instance, out bounds))
+            {
+                Debug.LogWarning($"[InfectedSceneBuilder] Art model {assetPath} lost its renderer bounds after scaling; skipping.");
+                Object.DestroyImmediate(instance);
+                return null;
+            }
+
+            Vector3 target = parent != null ? parent.TransformPoint(position) : position;
+            float floorY = parent != null ? parent.position.y : 0f;
+            Vector3 offset = new Vector3(target.x - bounds.center.x, floorY - bounds.min.y, target.z - bounds.center.z);
+            instance.transform.position += offset;
+
+            if (addCollider)
+            {
+                Bounds finalBounds = bounds;
+                finalBounds.center += offset;
+                BoxCollider box = instance.AddComponent<BoxCollider>();
+                box.center = instance.transform.InverseTransformPoint(finalBounds.center);
+                Vector3 localSize = instance.transform.InverseTransformVector(finalBounds.size);
+                box.size = new Vector3(Mathf.Abs(localSize.x), Mathf.Abs(localSize.y), Mathf.Abs(localSize.z));
+            }
+
+            return instance;
+        }
+
         private static bool TryComputePropBounds(GameObject root, out Bounds bounds)
         {
             Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
@@ -162,7 +232,7 @@ namespace Infected.EditorTools
             PlacePropModel("stackable-school-chair", parent, new Vector3(-11.15f, 0f, -6.2f), 90f, 0.82f, true);
             PlacePropModel("stackable-school-chair", parent, new Vector3(-11.05f, 0f, -7.0f), 70f, 0.82f, true);
             Transform deskTop = CreateEmpty("StudyDeskTop", parent, new Vector3(-10.5f, 0.76f, -6.2f), Vector3.zero).transform;
-            PlacePropModel("computer-monitor", deskTop, new Vector3(0.06f, 0f, 0f), 270f, 0.42f, false);
+            PlaceArtModel("SM_RetroCRT", deskTop, new Vector3(0.06f, 0f, 0f), 270f, 0.42f, false);
 
             // Non-credit water cooler on the east wall south of the vending machine (z 4.2), clear of the actor line.
             BuildWaterCooler(parent, new Vector3(12.32f, 0f, 0.6f), 270f);
@@ -209,6 +279,18 @@ namespace Infected.EditorTools
 
             // West wall (inner face x = 13.6): supply bookcase north of Shelf_0 at z -7.0, front facing +X (yaw 90).
             PlacePropModel("bookshelf", room, new Vector3(13.78f, 0f, -4.4f), 90f, 1.8f, false);
+
+            // Readable-horror pass: west-wall parts desk between the bookcase and Shelf_0 (x <= 14.6,
+            // clear of SupplyChest at x 15.15..16.05), CRT monitor on top and a pulled-out chair facing it.
+            PlacePropModel("school-desk", room, new Vector3(13.98f, 0f, -5.72f), 90f, 0.76f, false);
+            Transform partsDeskTop = CreateEmpty("MaintenancePartsDeskTop", room, new Vector3(13.98f, 0.76f, -5.72f), new Vector3(0f, 90f, 0f)).transform;
+            PlaceArtModel("SM_RetroCRT", partsDeskTop, Vector3.zero, 0f, 0.42f, false);
+            PlacePropModel("stackable-school-chair", room, new Vector3(14.78f, 0f, -5.72f), 270f, 0.82f, false);
+
+            // Priority art-pass: pipeline SM_MaintenanceCrate pair against the south wall, clear of the
+            // CodeTask desk (19, -10.5), FuelGenerator (22.2, -6.2), shelves and bot lane. Visual dressing only.
+            PlaceArtModel("SM_MaintenanceCrate", room, new Vector3(16.55f, 0f, -12.85f), 10f, 0.58f, false);
+            PlaceArtModel("SM_MaintenanceCrate", room, new Vector3(17.25f, 0f, -13.05f), -14f, 0.46f, false);
         }
 
         private void PlaceGreenhouseModelProps(Transform room)
@@ -302,8 +384,8 @@ namespace Infected.EditorTools
             PlacePropModel("school-desk", room, new Vector3(-0.1f, 0f, -13.95f), 0f, 0.76f, true);
             Transform deskTopA = CreateEmpty("ComputerDeskTop_A", room, new Vector3(-1.3f, 0.76f, -13.95f), Vector3.zero).transform;
             Transform deskTopB = CreateEmpty("ComputerDeskTop_B", room, new Vector3(-0.1f, 0.76f, -13.95f), Vector3.zero).transform;
-            PlacePropModel("computer-monitor", deskTopA, Vector3.zero, 0f, 0.42f, false);
-            PlacePropModel("computer-monitor", deskTopB, Vector3.zero, 0f, 0.42f, false);
+            PlaceArtModel("SM_RetroCRT", deskTopA, Vector3.zero, 0f, 0.42f, false);
+            PlaceArtModel("SM_RetroCRT", deskTopB, Vector3.zero, 0f, 0.42f, false);
             PlacePropModel("stackable-school-chair", room, new Vector3(-1.3f, 0f, -13.25f), 180f, 0.82f, true);
             PlacePropModel("stackable-school-chair", room, new Vector3(-0.1f, 0f, -13.25f), 180f, 0.82f, true);
         }

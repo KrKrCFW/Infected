@@ -58,14 +58,14 @@ namespace Infected.EditorTools
                 for (int x = 0; x < RoomCenterXs.Length; x++)
                 {
                     CreateRoomLight(lighting.transform, $"RoomLight_{x}_{z}",
-                        new Vector3(RoomCenterXs[x], 2.85f, RoomCenterZs[z]), 12f, 0.80f, new Color(1f, 0.9f, 0.78f));
+                        new Vector3(RoomCenterXs[x], 2.85f, RoomCenterZs[z]), 12.5f, 0.90f, new Color(1f, 0.9f, 0.78f));
                 }
             }
 
             for (int x = 0; x < RoomCenterXs.Length; x++)
             {
                 CreateRoomLight(lighting.transform, $"CorridorLight_{x}",
-                    new Vector3(RoomCenterXs[x], 2.85f, 0f), 10f, 0.52f, new Color(0.92f, 0.94f, 1f));
+                    new Vector3(RoomCenterXs[x], 2.85f, 0f), 10.5f, 0.60f, new Color(0.92f, 0.94f, 1f));
             }
 
             // Visual polish pass: cool fills between door bays, coloured door washes tied to each
@@ -73,7 +73,15 @@ namespace Infected.EditorTools
             for (int p = 0; p < PartitionXs.Length; p++)
             {
                 CreateRoomLight(lighting.transform, $"CorridorFill_{p}",
-                    new Vector3(PartitionXs[p], 2.85f, 0f), 9f, 0.30f, new Color(0.78f, 0.84f, 1f));
+                    new Vector3(PartitionXs[p], 2.85f, 0f), 9f, 0.42f, new Color(0.78f, 0.84f, 1f));
+            }
+
+            // Readable-horror bounce: low warm fill along each corridor bay at wainscot height so baseboards,
+            // chair rails and doorway frames keep a readable silhouette. Cheap shadowless points.
+            for (int b = 0; b < RoomCenterXs.Length; b++)
+            {
+                CreateRoomLight(lighting.transform, $"CorridorBounce_{b}",
+                    new Vector3(RoomCenterXs[b], 0.55f, 0f), 5.5f, 0.30f, new Color(1f, 0.86f, 0.72f));
             }
 
             for (int d = 0; d < RoomCenterXs.Length; d++)
@@ -101,10 +109,12 @@ namespace Infected.EditorTools
         {
             // Maintenance — warm tungsten over the code terminal, cool white over the generator, warm low
             // fills on the supply side and east work area (room centre fixture stays steady).
-            CreateRoomLight(parent, "StationPool_Maintenance_Code", new Vector3(19.0f, 2.55f, -10.15f), 7.5f, 1.90f, new Color(1f, 0.86f, 0.68f));
-            CreateRoomLight(parent, "StationPool_Maintenance_Generator", new Vector3(22.2f, 2.55f, -6.2f), 7f, 1.50f, new Color(0.86f, 0.92f, 1.0f));
-            CreateRoomLight(parent, "StationPool_Maintenance_Supply", new Vector3(16.3f, 2.6f, -4.8f), 6.5f, 1.20f, new Color(1f, 0.90f, 0.78f));
-            CreateRoomLight(parent, "StationPool_Maintenance_WorkEast", new Vector3(22.6f, 2.6f, -4.2f), 6f, 1.10f, new Color(1f, 0.90f, 0.78f));
+            CreateRoomLight(parent, "StationPool_Maintenance_Code", new Vector3(19.0f, 2.5f, -10.15f), 8.2f, 2.35f, new Color(1f, 0.86f, 0.68f));
+            CreateRoomLight(parent, "StationPool_Maintenance_Generator", new Vector3(22.2f, 2.5f, -6.2f), 7.6f, 1.90f, new Color(0.86f, 0.92f, 1.0f));
+            CreateRoomLight(parent, "StationPool_Maintenance_Supply", new Vector3(15.9f, 2.6f, -4.8f), 6.8f, 1.55f, new Color(1f, 0.90f, 0.78f));
+            CreateRoomLight(parent, "StationPool_Maintenance_WorkEast", new Vector3(22.6f, 2.6f, -4.2f), 6.5f, 1.55f, new Color(1f, 0.90f, 0.78f));
+            CreateRoomLight(parent, "StationPool_Maintenance_Shelves", new Vector3(15.7f, 2.45f, -8.6f), 6.5f, 1.45f, new Color(1f, 0.88f, 0.74f));
+            CreateRoomLight(parent, "StationPool_Maintenance_Workbench", new Vector3(22.9f, 2.45f, -10.4f), 6.5f, 1.55f, new Color(1f, 0.90f, 0.78f));
 
             // Other key stations: classroom code/wire row, computer-room station row, science lab download row.
             CreateRoomLight(parent, "StationPool_Classroom_Desks", new Vector3(-0.5f, 2.6f, 7.8f), 7f, 1.35f, new Color(1f, 0.88f, 0.74f));
@@ -764,14 +774,14 @@ namespace Infected.EditorTools
             GameObject root = CreateStationRoot(name, parent, position, yaw, 1.2f, 1.1f, 0.7f);
             if (id == "code_maintenance")
             {
-                // Visibility pass: the Maintenance terminal rides a Grab3D school-desk + CRT monitor instead
+                // Visibility pass: the Maintenance terminal rides a Grab3D school-desk + SM_RetroCRT instead
                 // of the bare TaskBody cube. Root collider, station component and Screen emissive stay intact.
                 PlacePropModel("school-desk", root.transform, Vector3.zero, 0f, 0.76f, false);
                 Transform deskTop = CreateEmpty("CodeDeskTop", root.transform, new Vector3(0f, 0.76f, 0f), Vector3.zero).transform;
-                PlacePropModel("computer-monitor", deskTop, Vector3.zero, 0f, 0.42f, false);
-                // Emissive screen face sits just proud of the monitor glass (desk top 0.76 + monitor 0.42).
-                GameObject screen = CreatePrimitive("Screen", PrimitiveType.Cube, root.transform, new Vector3(0f, 0.99f, 0.16f),
-                    new Vector3(0.48f, 0.28f, 0.03f), Vector3.zero, matScreen, false);
+                PlaceArtModel("SM_RetroCRT", deskTop, Vector3.zero, 0f, 0.42f, false);
+                // Emissive screen face sits just proud of the CRT glass (desk top 0.76 + CRT screen centre ~0.26).
+                GameObject screen = CreatePrimitive("Screen", PrimitiveType.Cube, root.transform, new Vector3(0f, 1.017f, 0.207f),
+                    new Vector3(0.33f, 0.24f, 0.02f), Vector3.zero, matScreen, false);
                 if (screen != null && screen.GetComponent<BoxCollider>() != null) Object.DestroyImmediate(screen.GetComponent<BoxCollider>());
             }
             else

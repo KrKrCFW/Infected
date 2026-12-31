@@ -349,11 +349,14 @@ namespace Infected.EditorTools
 
         private void DressFixture(Transform parent, string name, Vector3 lightPos, FluorescentFlicker.TubeState state)
         {
-            DressBox(parent, $"{name}_Housing", lightPos.x, lightPos.y + 0.34f, lightPos.z, 0.94f, 0.05f, 0.32f, matVent);
-            // Visibility pass: bigger warm diffuser with a strong HDR emissive so the tube itself reads as
-            // the light source from across the room, not a dark slab on a black ceiling.
+            DressBox(parent, $"{name}_Housing", lightPos.x, lightPos.y + 0.34f, lightPos.z, 1.02f, 0.05f, 0.36f, matVent);
+            // Readable-horror pass: larger warm diffuser strip with a hotter HDR emissive so the tube itself
+            // reads as the light source from across the room and washes the ceiling tiles around it.
             Material stripMat = state == FluorescentFlicker.TubeState.Dead ? matVent : matFixture;
-            GameObject strip = DressBox(parent, $"{name}_Strip", lightPos.x, lightPos.y + 0.30f, lightPos.z, 0.86f, 0.035f, 0.24f, stripMat);
+            GameObject strip = DressBox(parent, $"{name}_Strip", lightPos.x, lightPos.y + 0.30f, lightPos.z, 0.96f, 0.045f, 0.28f, stripMat);
+            // Twin-tube core: a slim brighter bar under the diffuser for a crisp hot centre line.
+            if (state == FluorescentFlicker.TubeState.Steady)
+                DressBox(parent, $"{name}_Core", lightPos.x, lightPos.y + 0.27f, lightPos.z, 0.80f, 0.018f, 0.10f, matFixture);
 
             // Flicker needs a light reference; point lights are built in BuildLighting under Lighting/. Find the
             // matching light by the fixture's room/corridor grid position, or drive emission only when absent.
@@ -362,8 +365,8 @@ namespace Infected.EditorTools
             SetRef(flicker, "diffuser", strip.GetComponent<Renderer>());
             SetRef(flicker, "lamp", lamp);
             SetInt(flicker, "state", (int)state);
-            SetColor(flicker, "glowColor", new Color(1f, 0.94f, 0.82f));
-            SetFloat(flicker, "hdrScale", 2.6f);
+            SetColor(flicker, "glowColor", new Color(1f, 0.95f, 0.84f));
+            SetFloat(flicker, "hdrScale", 3.4f);
             SetFloat(flicker, "baseBrightness", state == FluorescentFlicker.TubeState.Dead ? 0.02f : 1.0f);
             SetFloat(flicker, "deadResidual", 0.045f);
         }
