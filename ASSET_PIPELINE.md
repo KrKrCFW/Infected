@@ -29,9 +29,19 @@ Naming rules for every file that enters `Assets/`:
 
 ---
 
+## 0. Installed tools on this machine
+
+| Tool | Version | Executable |
+|---|---|---|
+| Blender (portable) | 5.3.1 | `C:\Users\haema\AppData\Local\Programs\Blender\blender.exe` |
+| Krita | 5.3.5 | `C:\Program Files\Krita (x64)\bin\krita.exe` |
+| Audacity (portable) | 4.0.2 | `C:\Users\haema\AppData\Local\Programs\Audacity\bin\Audacity4.exe` |
+
+`export_unity_fbx.py` was verified against Blender 5.3.1 (`SM_BaseballBat.fbx` exported clean).
+
 ## 1. Blender → Unity
 
-**Target:** Blender 3.6 LTS or 4.2 LTS. Built-in Render Pipeline, Standard shader, scale 1 unit = 1 metre.
+**Target:** Blender 3.6 LTS, 4.2 LTS or 5.3. Built-in Render Pipeline, Standard shader, scale 1 unit = 1 metre.
 
 ### Contract
 
