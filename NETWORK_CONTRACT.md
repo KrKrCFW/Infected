@@ -238,9 +238,34 @@ With no flag, `NetcodeSessionBootstrap` does nothing and `GameAuthority.Current`
 
 **Client flow:** `NetcodeAuthorityClient` becomes `GameAuthority.Current`; each `IGameAuthority` call serialises its `AuthorityCommands` POCO and sends `infected.authority.cmd` reliably sequenced to server. The reply handler logs every `Command -> Verdict`; a UI/reconciliation layer can subscribe to `ReplyReceived`.
 
-**System still needed before a real 6-player match** (NGO adapter is the command transport only):
-- Server roster + replication: map each NGO client id to a server-spawned `PlayerState`/`playerId`, spawn/despawn remote players, replicate transforms/look/role/inventory/task progress/infection state (NetworkVariables or snapshots).
-- Client reconciliation: the synchronous seam cannot wait for an RPC round-trip, so clients currently get an optimistic "submitted" return; gameplay presentation that depends on the authoritative verdict needs to follow `ReplyReceived` or prediction/rollback.
-- State broadcast for host-only mutations not triggered by a client command (phase timer auto-advance, bot actions, round restart, code/wire rerolls).
-- Lobby/ready/countdown handshake and scene sync (`EnableSceneManagement` currently off; scenes are loaded locally).
-- Server-authoritative bot/round loop only on host (clients currently still run local bots/lobby until roster replication replaces them).
+### 8.1 State replication & networked lobby/scene sync
+
+Files added alongside the command transport:
+
+| File | Role |
+|---|---|
+| `NetcodeStateMessages.cs` | Named-message names + JSON POCO frames for roster, move snapshots, core state, phase, lobby state, lobby actions, scene load; bounded frames, fail-closed parsing. |
+| `NetcodeStateSync.cs` | Host-authoritative replication driver + client replica. Also drives `-infectedSmoke` automation. |
+| `NetworkedLobbyBridge.cs` | Client lobby input bridge (R / Enter / Esc forwarded as lobby actions; inert in single-player). |
+| `NetworkedSessionOverlay.cs` | Session-only OnGUI overlay: roster with playerIds, local role/risk/weakness/tasks, cycle, last authority reply. |
+
+**Roster & ownership mapping** — host assigns `playerId 0` to itself and `1..9` (max 10 roster entries) to connecting clients in order; joins, hello (display name), leaves/disconnects broadcast full roster (`infected.roster`). A client claiming slot `playerId` disables host-side bot AI on the matching scene slot (`BotMind`, `BotNavigator`, `BotController`); the host's `PlayerState` for that slot is the authoritative core state. Clients remap their local `PlayerState` identity via `PlayerState.SetNetworkIdentity(playerId, displayName)` and keep it applied across scene loads.
+
+**Movement/state sync** — clients upload their local transform (position, yaw, crouch, sprint, carried-item index) at 15 Hz (`infected.state.move.up`, unreliable sequenced); host merges and broadcasts all remote transforms at 15 Hz (`infected.state.move.down`); remote proxies (capsule + name label under persistent root) interpolate with exponential smoothing. Core state (role, InfectionRisk, weakness, tasksCompleted/required + completed station ids) is exchanged at 4 Hz (`infected.state.core.up` / `down`); clients reconcile their local `PlayerState` role/risk and `PlayerTaskProgress` ledger against the host (`ApplyNetworkState`, `ApplyNetworkCompleted`).
+
+**Host-only broadcasts / reconciliation** — host broadcasts DayCycleManager day/phase/remaining/cycleFinished at 4 Hz (`infected.state.phase`); client `DayCycleManager.ApplyNetworkState` mirrors it as a non-advancing replica (timer counts down for the HUD; host alone transitions phases). Role dealing is host-only: `GameManager.DealImposterNow` returns null on client replicas. `NetcodeAuthorityClient.ReplyReceived` is wired to `NetcodeStateSync.ReportReply`; accepted replies are logged/overlayed and trigger a fresh core-state report so task completion reconciles against the host.
+
+**Lobby & scene sync** — host runs the normal `LobbyController`; broadcasts `infected.lobby.state` (preference, countdownActive/Remaining, deploying, joined/total) every frame. Client `LobbyController` forwards R (toggle preference), Enter (start), Esc (cancel) as `infected.lobby.action` and mirrors countdown via `ApplyNetworkState`; on host deployment the host broadcasts `infected.scene.load` and clients call `LobbyController.NetworkDeployNow()` / `LobbySession.DeployToSchool()` together.
+
+**Two-instance smoke test (`-infectedSmoke`)** — host + client launched from `Builds\Windows`:
+- Roster: host `roster add client 1 -> playerId 1 (2 total)`; client `roster synced: 2 player(s) -> Host#0(client 0), Player 1#1(client 1)`.
+- Movement/state: host reported `remoteMoves=1 remoteCore=1` while client reported `remoteMoves=1 remoteCore=2`; client local identity stayed `pid=1` in the school.
+- Command flow: client `CompleteFirstTask(playerId=1, station=first_task_1) -> Ok`; host logged `[NetcodeAuthorityServer] client 1 #1 CompleteFirstTask -> Ok`; client logged reply `#1 CompleteFirstTask -> Ok`.
+- Scene sync: host `broadcast scene load 'SchoolPrototype'`; client `loading scene 'SchoolPrototype' with host` and both logged the deployment/first-task flow.
+
+**Known limits (next iteration):**
+- Client replicas still run a local copy of the round flow/bots in the school scene; host core state overrides role/risk/tasks for the claimed slot, but world objects (stations, doors, bots other than claimed slots) are not yet networked entities.
+- Lobby bots are still local to each peer (host joins 6/6; clients show roster overlay + synced countdown, not host lobby actors).
+- Prediction/rollback is not implemented: clients get optimistic `Success` on submit and reconcile from `ReplyReceived` + next core snapshot.
+- Phase timer and state broadcasts are 4-15 Hz snapshots, not NetworkVariables; bandwidth is fine for 2-6 players on LAN, not tuned for WAN.
+- Host disconnect/return-to-lobby while clients are in school is not handled by a re-sync handshake (clients load on `infected.scene.load` only).

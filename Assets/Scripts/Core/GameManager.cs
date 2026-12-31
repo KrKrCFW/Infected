@@ -142,6 +142,8 @@ namespace Infected
         /// </summary>
         public PlayerState DealImposterNow()
         {
+            // Networked client replica: the host owns role dealing; clients mirror the host's role state.
+            if (NetcodeStateSync.IsClientReplica) return null;
             if (!dealOneBotImposter)
             {
                 rolesDealt = true;

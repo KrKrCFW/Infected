@@ -20,6 +20,7 @@ namespace Infected.Networking
         public string address;
         public ushort port;
         public bool logAuthority;
+        public bool smoke;
 
         public bool Enabled => mode != NetcodeLaunchMode.Off;
 
@@ -40,7 +41,8 @@ namespace Infected.Networking
                 mode = NetcodeLaunchMode.Off,
                 address = "127.0.0.1",
                 port = 7777,
-                logAuthority = false
+                logAuthority = false,
+                smoke = false
             };
 
             string envMode = Environment.GetEnvironmentVariable("INFECTED_NET_MODE");
@@ -88,6 +90,10 @@ namespace Infected.Networking
                 {
                     config.logAuthority = true;
                 }
+                else if (string.Equals(arg, "-infectedSmoke", StringComparison.OrdinalIgnoreCase))
+                {
+                    config.smoke = true;
+                }
             }
 
             if (config.port == 0) config.port = 7777;
@@ -114,7 +120,9 @@ namespace Infected.Networking
         private UnityTransport transport;
         private NetcodeAuthorityServer server;
         private NetcodeAuthorityClient client;
+        private NetcodeStateSync stateSync;
         private NetcodeLaunchConfig config;
+        private bool overlayAdded;
         private bool serverRegistered;
         private bool clientRegistered;
 
@@ -207,6 +215,18 @@ namespace Infected.Networking
                 TryRegisterServer();
                 Debug.Log("[NetcodeSession] " + config.mode + " started on " + config.address + ":" + config.port + " (authority: LocalGameAuthority + NetcodeAuthorityServer).");
             }
+
+            // State replication + roster + session sync (inert in single-player; only exists in a session).
+            stateSync = gameObject.AddComponent<NetcodeStateSync>();
+            stateSync.Init(networkManager, isServer: !isClient, isClientOnly: isClient, smoke: config.smoke);
+            stateSync.RegisterHandlers();
+            if (client != null) client.ReplyReceived += stateSync.ReportReply;
+
+            if (!overlayAdded)
+            {
+                overlayAdded = true;
+                gameObject.AddComponent<NetworkedSessionOverlay>();
+            }
         }
 
         private void HandleClientConnected(ulong clientId)
@@ -252,6 +272,12 @@ namespace Infected.Networking
 
         private void Cleanup()
         {
+            if (stateSync != null)
+            {
+                if (client != null) client.ReplyReceived -= stateSync.ReportReply;
+                stateSync.Shutdown();
+                stateSync = null;
+            }
             if (server != null)
             {
                 server.Dispose();

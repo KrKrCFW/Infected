@@ -89,6 +89,36 @@ namespace Infected
             Changed?.Invoke(this);
         }
 
+        /// <summary>
+        /// Networked client reconciliation: replaces the completed station ledger with the host's list.
+        /// Fires Changed once only when the set actually differs; no completion SFX.
+        /// </summary>
+        public void ApplyNetworkCompleted(string[] stationKeys)
+        {
+            HashSet<string> desired = new HashSet<string>();
+            if (stationKeys != null)
+            {
+                for (int i = 0; i < stationKeys.Length; i++)
+                {
+                    if (!string.IsNullOrEmpty(stationKeys[i])) desired.Add(stationKeys[i]);
+                }
+            }
+
+            if (desired.Count == completedStations.Count)
+            {
+                bool same = true;
+                foreach (string key in desired)
+                {
+                    if (!completedStations.Contains(key)) { same = false; break; }
+                }
+                if (same) return;
+            }
+
+            completedStations.Clear();
+            foreach (string key in desired) completedStations.Add(key);
+            Changed?.Invoke(this);
+        }
+
         public void SetTasksRequired(int required)
         {
             int clamped = Mathf.Max(1, required);

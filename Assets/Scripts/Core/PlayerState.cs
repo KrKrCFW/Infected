@@ -144,6 +144,30 @@ namespace Infected
             }
         }
 
+        /// <summary>
+        /// Networked session: assigns the host-issued roster identity (playerId + display name) to the
+        /// local player replica so authority commands carry the same id the host resolved.
+        /// </summary>
+        public void SetNetworkIdentity(int networkPlayerId, string networkDisplayName)
+        {
+            if (!isLocalPlayer) return;
+            playerId = Mathf.Max(0, networkPlayerId);
+            if (!string.IsNullOrEmpty(networkDisplayName)) displayName = networkDisplayName;
+        }
+
+        /// <summary>
+        /// Client reconciliation from the host's core-state broadcast: role is host-authoritative and the
+        /// healthy infection risk is mirrored. Inert when values already match.
+        /// </summary>
+        public void ApplyNetworkState(PlayerRole networkRole, float networkInfectionRisk)
+        {
+            if (Role != networkRole) SetRole(networkRole);
+            if (networkRole == PlayerRole.Healthy)
+            {
+                SetInfectionRisk(networkInfectionRisk);
+            }
+        }
+
         /// <summary>Server-authoritative role change hook. Keeps risk consistent when returning to Healthy or entering Infected.</summary>
         public void SetRole(PlayerRole newRole)
         {

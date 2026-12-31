@@ -108,6 +108,8 @@ namespace Infected
         // Transition guards.
         private bool isAdvancing;
         private bool restartQueued;
+        // Networked client replica flag: mirrors host state; local timer decrements but never advances phases.
+        private bool networkReplica;
 
         // Lighting application cache (avoid touching lights / RenderSettings when unchanged).
         private bool lightingSettled;
@@ -188,6 +190,12 @@ namespace Infected
                     AdvancePhase();
                 }
             }
+            else if (!skipped && networkReplica && !CycleFinished && !IsRoundOver)
+            {
+                // Networked client replica: count down for the HUD, but the host owns phase transitions.
+                float deltaTime = Mathf.Min(Time.deltaTime, MaxCycleDeltaTime);
+                PhaseTimeRemaining = Mathf.Max(0f, PhaseTimeRemaining - deltaTime);
+            }
 
             UpdateLighting(Time.deltaTime);
         }
@@ -261,6 +269,36 @@ namespace Infected
             }
 
             ProcessQueuedRestart();
+        }
+
+        /// <summary>
+        /// Networked client replica: applies the host's authoritative day / phase / remaining time /
+        /// cycle-finished flag. Disables local auto-advance so the host alone decides phase transitions;
+        /// raises DayChanged/PhaseChanged so HUD and lighting follow normally. Lighting profile values are untouched.
+        /// </summary>
+        public void ApplyNetworkState(int day, GamePhase phase, float remaining, bool cycleFinished)
+        {
+            networkReplica = true;
+            autoAdvance = false;
+
+            int clampedDay = Mathf.Clamp(day, 1, DaysInCycle);
+            if (!TryGetPhaseIndex(phase, out _)) phase = GamePhase.Morning;
+            float clampedRemaining = float.IsNaN(remaining) || float.IsInfinity(remaining) ? 0f : Mathf.Max(0f, remaining);
+
+            int oldDay = currentDay;
+            GamePhase oldPhase = currentPhase;
+            bool dayChanged = clampedDay != oldDay;
+            bool phaseChanged = phase != oldPhase;
+            bool finishedChanged = cycleFinished != CycleFinished;
+
+            currentDay = clampedDay;
+            currentPhase = phase;
+            PhaseTimeRemaining = clampedRemaining;
+            CycleFinished = cycleFinished;
+            if (phaseChanged || finishedChanged) lightingSettled = false;
+
+            if (dayChanged) DayChanged?.Invoke(oldDay, currentDay);
+            if (phaseChanged) PhaseChanged?.Invoke(oldPhase, currentPhase);
         }
 
         /// <summary>

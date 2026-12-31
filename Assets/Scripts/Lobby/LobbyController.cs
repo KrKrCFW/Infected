@@ -1,3 +1,4 @@
+using Infected.Networking;
 using UnityEngine;
 
 namespace Infected
@@ -84,6 +85,14 @@ namespace Infected
 
         private void Update()
         {
+            // Networked client replica: R / Enter / Esc are forwarded to the host and the countdown is
+            // driven by host LobbyState broadcasts; single-player and host run the normal path below.
+            if (NetworkedLobbyBridge.ClientActive)
+            {
+                NetworkedLobbyBridge.TickClient(this);
+                return;
+            }
+
             if (deploying) return;
 
             // Role preference is locked while the deployment countdown runs; cancelling unlocks it again.
@@ -172,6 +181,35 @@ namespace Infected
             LobbySession.PreferLocalInfected = !LobbySession.PreferLocalInfected;
             Sfx.Play(SfxId.RoleSwitch, 0.7f);
             Debug.Log($"[Lobby] Role preference: {(LobbySession.PreferLocalInfected ? "local player infected" : "one bot infected")}.");
+        }
+
+        /// <summary>Cancels an active countdown (used by the host when a client sends the cancel action).</summary>
+        public void CancelCountdown()
+        {
+            if (!countdownActive) return;
+            countdownActive = false;
+            Sfx.Play(SfxId.UiClose, 0.7f);
+            Debug.Log("[Lobby] Deployment cancelled.");
+        }
+
+        /// <summary>Client replica: mirrors the host's lobby countdown/join state.</summary>
+        public void ApplyNetworkState(bool active, float remaining, int joined)
+        {
+            if (deploying) return;
+            joinedCount = Mathf.Clamp(joined, 1, TotalCount);
+            countdownActive = active;
+            countdownRemaining = Mathf.Max(0f, remaining);
+        }
+
+        /// <summary>Client replica: host broadcast the scene load; deploy together.</summary>
+        public void NetworkDeployNow()
+        {
+            if (deploying) return;
+            deploying = true;
+            countdownActive = false;
+            Sfx.Play(SfxId.VentTravel, 0.85f, 0.7f);
+            Debug.Log("[Lobby] Deploying to school (network sync).");
+            LobbySession.DeployToSchool();
         }
 
         public LobbyActor ActorFor(int playerId)
