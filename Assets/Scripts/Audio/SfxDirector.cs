@@ -310,13 +310,19 @@ namespace Infected
             {
                 case SfxId.TaskComplete: return "SFX_TaskComplete";
                 case SfxId.ContaminationStab: return "SFX_Contamination";
+                case SfxId.HoldTick: return "SFX_HoldTick";
                 case SfxId.HoldComplete: return "SFX_HoldComplete";
+                case SfxId.UiOpen: return "SFX_UiOpen";
+                case SfxId.UiClose: return "SFX_UiClose";
                 case SfxId.WireConnect: return "SFX_WireConnect";
                 case SfxId.ErrorBuzz: return "SFX_ErrorBuzz";
                 case SfxId.VentEnter: return "SFX_VentEnter";
                 case SfxId.VentTravel: return "SFX_VentTravel";
                 case SfxId.VentExit: return "SFX_VentExit";
                 case SfxId.ItemPickup: return "SFX_ItemPickup";
+                case SfxId.RoleSwitch: return "SFX_RoleSwitch";
+                case SfxId.WinStinger: return "SFX_WinStinger";
+                case SfxId.LoseStinger: return "SFX_LoseStinger";
                 case SfxId.FlashlightClick: return "SFX_FlashlightClick";
                 default: return null;
             }

@@ -44,6 +44,19 @@ namespace Infected
         [SerializeField] private float crouchEyeOffset = -0.55f;
         [SerializeField] private float crouchLerpSpeed = 10f;
 
+        [Header("Footsteps")]
+        [Tooltip("Distance (m) between footsteps at walk speed.")]
+        [SerializeField] private float walkStepDistance = 1.90f;
+        [Tooltip("Distance (m) between footsteps when sprinting (faster cadence at the higher speed).")]
+        [SerializeField] private float sprintStepDistance = 2.25f;
+        [Tooltip("Distance (m) between footsteps when crouch-walking (slower cadence).")]
+        [SerializeField] private float crouchStepDistance = 1.15f;
+        [Tooltip("Minimum planar speed (m/s) before footsteps can trigger.")]
+        [SerializeField] private float footstepMinSpeed = 0.6f;
+        [SerializeField] private float walkStepVolume = 0.50f;
+        [SerializeField] private float sprintStepVolume = 0.68f;
+        [SerializeField] private float crouchStepVolume = 0.22f;
+
         private CharacterController controller;
         private ClassmateMechanicsPrototype mechanics;
         private float standingEyeY;
@@ -63,6 +76,9 @@ namespace Infected
         private bool invertY;
         private bool settingsHooked;
         private bool suspendedByController;
+        private AudioSource footstepSource;
+        private AudioClip footstepClip;
+        private float stepDistanceAccumulator;
 
         public Transform CameraPivot => cameraPivot;
         public Camera PlayerCamera => playerCamera;
@@ -95,6 +111,20 @@ namespace Infected
             // the exile zombie-ghost. Added here so existing scenes pick it up without a rebuild.
             mechanics = GetComponent<ClassmateMechanicsPrototype>();
             if (mechanics == null) mechanics = gameObject.AddComponent<ClassmateMechanicsPrototype>();
+
+            // Footstep one-shots from the imported SFX_Footstep clip (Resources mirror), skipped if missing.
+            footstepClip = AudioAssetLibrary.LoadClip("SFX_Footstep");
+            if (footstepClip != null)
+            {
+                footstepSource = gameObject.AddComponent<AudioSource>();
+                footstepSource.playOnAwake = false;
+                footstepSource.loop = false;
+                footstepSource.spatialBlend = 0f;
+                footstepSource.volume = 1f;
+                footstepSource.pitch = 1f;
+                footstepSource.dopplerLevel = 0f;
+                footstepSource.reverbZoneMix = 0f;
+            }
         }
 
         private void OnEnable()
@@ -219,13 +249,14 @@ namespace Infected
 
             // --- Horizontal: accelerate toward the wish velocity at ground or air rate. ---
             Vector3 wish = Vector3.zero;
+            bool sprintingNow = false;
             if (canMove)
             {
                 float horizontal = Input.GetAxisRaw("Horizontal");
                 float vertical = Input.GetAxisRaw("Vertical");
                 Vector3 input = Vector3.ClampMagnitude(new Vector3(horizontal, 0f, vertical), 1f);
-                bool sprinting = !crouching && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
-                float speed = crouching ? crouchSpeed : (sprinting ? sprintSpeed : walkSpeed);
+                sprintingNow = !crouching && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+                float speed = crouching ? crouchSpeed : (sprintingNow ? sprintSpeed : walkSpeed);
                 if (mechanics != null) speed *= mechanics.SpeedMultiplier; // infection weakness
                 wish = transform.TransformDirection(input) * speed;
             }
@@ -286,6 +317,40 @@ namespace Infected
             }
             // Grounded contact after Move: keep the stick force and jump state honest for the next frame.
             if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
+
+            UpdateFootsteps(canMove, crouching, sprintingNow, dt);
+        }
+
+        /// <summary>
+        /// Distance-based footstep cadence tied to actual planar speed: walk stride 1.9 m, sprint 2.25 m
+        /// (quicker steps at the higher speed), crouch 1.15 m (slower and quieter). Ghosts float silently.
+        /// </summary>
+        private void UpdateFootsteps(bool canMove, bool isCrouching, bool isSprinting, float dt)
+        {
+            bool ghost = mechanics != null && mechanics.IsGhost;
+            float planarSpeed = new Vector2(planarVelocity.x, planarVelocity.z).magnitude;
+            bool stepping = controller.isGrounded && canMove && !ghost && planarSpeed > footstepMinSpeed;
+            if (!stepping)
+            {
+                stepDistanceAccumulator = 0f;
+                return;
+            }
+
+            stepDistanceAccumulator += planarSpeed * dt;
+            float stride = isCrouching ? Mathf.Max(0.2f, crouchStepDistance) : (isSprinting ? Mathf.Max(0.2f, sprintStepDistance) : Mathf.Max(0.2f, walkStepDistance));
+            if (stepDistanceAccumulator < stride) return;
+
+            stepDistanceAccumulator = 0f;
+            PlayFootstep(isCrouching, isSprinting);
+        }
+
+        private void PlayFootstep(bool isCrouching, bool isSprinting)
+        {
+            if (footstepSource == null || footstepClip == null) return;
+            float volume = isCrouching ? crouchStepVolume : (isSprinting ? sprintStepVolume : walkStepVolume);
+            float pitch = 1f + UnityEngine.Random.Range(-0.07f, 0.07f) + (isCrouching ? -0.09f : (isSprinting ? 0.08f : 0f));
+            footstepSource.pitch = Mathf.Clamp(pitch, 0.7f, 1.35f);
+            footstepSource.PlayOneShot(footstepClip, Mathf.Clamp01(volume));
         }
     }
 }

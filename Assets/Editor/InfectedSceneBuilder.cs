@@ -42,6 +42,8 @@ namespace Infected.EditorTools
         // Phase 2 trim: dark scuffed wood baseboards/skirting, institutional two-tone wainscot paint and
         // a rubber cove base for the corridors.
         private Material matBaseboard, matWainscot, matRubberBase;
+        // East wing expansion: transparent glazing + cooler, larger-tiled courtyard paving.
+        private Material matWindowGlass, matCourtyard;
         private Material[] matAccent;
         private static readonly string[] RoomAccentNames =
         {
@@ -328,6 +330,30 @@ namespace Infected.EditorTools
             matBaseboard = MakeMaterial("Baseboard", new Color(0.16f, 0.12f, 0.09f), Color.black, 0.20f, texWood, new Vector2(1f, 1f), 0f, nWood, 1.0f, gWood, aWood);
             matWainscot = MakeMaterial("Wainscot", new Color(0.82f, 0.87f, 0.80f), Color.black, 0.18f, texWall, null, 0f, nWall, 0.85f, gWall, aWall);
             matRubberBase = MakeMaterial("RubberBase", new Color(0.10f, 0.11f, 0.13f), Color.black, 0.06f, texCeiling, new Vector2(1f, 1f), 0f, nCeiling, 0.7f, gCeiling, aCeiling);
+
+            // East wing + courtyard: larger-tiled cooler courtyard paving (damp flagstones) and a
+            // physically transparent Standard-shader window glass for the glazing and library windows.
+            matCourtyard = MakeMaterial("CourtyardPaving", new Color(0.80f, 0.84f, 0.80f), Color.black, 0.30f, texFloor, new Vector2(4f, 5f), 0f, nFloor, 1.25f, gFloor, aFloor);
+            matWindowGlass = MakeMaterial("WindowGlass", new Color(0.55f, 0.70f, 0.82f, 0.18f), new Color(0.06f, 0.09f, 0.13f) * 0.6f, 0.92f);
+            ConfigureWindowGlass(matWindowGlass);
+        }
+
+        /// <summary>
+        /// Switches the shared WindowGlass Standard material to Fade/Transparent blending so the courtyard
+        /// and library glazing reads as real glass (sky, courtyard and sun shafts visible through it).
+        /// </summary>
+        private static void ConfigureWindowGlass(Material mat)
+        {
+            if (mat == null) return;
+            mat.SetFloat("_Mode", 3f);
+            mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            mat.SetInt("_ZWrite", 0);
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.EnableKeyword("_ALPHABLEND_ON");
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.renderQueue = 3000;
+            EditorUtility.SetDirty(mat);
         }
 
         private static Material MakeMaterial(string name, Color baseColor, Color emission, float glossiness = 0f,
@@ -1063,6 +1089,7 @@ namespace Infected.EditorTools
                 element.FindPropertyRelative("sunEuler").vector3Value = profile.sunEuler;
                 element.FindPropertyRelative("moonColor").colorValue = profile.moonColor;
                 element.FindPropertyRelative("moonIntensity").floatValue = profile.moonIntensity;
+                element.FindPropertyRelative("moonEuler").vector3Value = profile.moonEuler;
                 // Readable-horror ambient pass (baked into the scene profiles without touching DayCycleManager):
                 // indexes 0..4 = Morning, Day, Dusk, Night, Meeting. Lift bounce fill on the lit phases and give
                 // Night/Meeting a small floor so silhouettes survive, keeping Night clearly the darkest phase.
@@ -1081,6 +1108,7 @@ namespace Infected.EditorTools
                 element.FindPropertyRelative("ambientColor").colorValue = ambient;
                 element.FindPropertyRelative("fogColor").colorValue = profile.fogColor;
                 element.FindPropertyRelative("fogDensity").floatValue = i == 3 ? profile.fogDensity * 0.94f : profile.fogDensity;
+                element.FindPropertyRelative("skyColor").colorValue = profile.skyColor;
             }
 
             so.ApplyModifiedPropertiesWithoutUndo();

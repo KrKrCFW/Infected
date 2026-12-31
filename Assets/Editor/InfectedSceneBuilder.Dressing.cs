@@ -62,7 +62,8 @@ namespace Infected.EditorTools
 
             DressAllRoomExtras(mainHall, classroomA, scienceLab, greenhouse, cafeteria, computerRoom, dormitory, maintenance);
             DressCorridorExtras(wayfinding);
-            PlaceSchoolModelProps(dressing); // Grab3D FBX props for Greenhouse / Cafeteria / Computer Room.
+            PlaceSchoolModelProps(dressing); // Grab3D FBX props for Greenhouse / Cafeteria / Computer Room / Maintenance.
+            BuildWingDressing(dressing, fixtures); // Expansion: East Gallery, Library wing and open Courtyard.
 
             Debug.Log($"[InfectedSceneBuilder] Dressing built: {dressingObjectCount} decorative objects on layer {DressLayer}, no colliders.");
         }
@@ -116,7 +117,12 @@ namespace Infected.EditorTools
             DressSkirting(trim, "Skirt_OuterNorth", 2.5f, OuterNorthZ - WallThickness * 0.5f - 0.015f, 43.8f, true);
             DressSkirting(trim, "Skirt_OuterSouth", 2.5f, OuterSouthZ + WallThickness * 0.5f + 0.015f, 43.8f, true);
             DressSkirting(trim, "Skirt_OuterWest", OuterWestX + WallThickness * 0.5f + 0.015f, 0f, 28.8f, false);
-            DressSkirting(trim, "Skirt_OuterEast", OuterEastX - WallThickness * 0.5f - 0.015f, 0f, 28.8f, false);
+            // East wall split around the new 2.8 m corridor arch into the East Gallery wing.
+            float eastSkirtFace = OuterEastX - WallThickness * 0.5f - 0.015f;
+            float eastSkirtLen = 14.4f - CorridorArchHalfWidth;
+            float eastSkirtCenter = (CorridorArchHalfWidth + 14.4f) * 0.5f;
+            DressSkirting(trim, "Skirt_OuterEast_N", eastSkirtFace, eastSkirtCenter, eastSkirtLen, false);
+            DressSkirting(trim, "Skirt_OuterEast_S", eastSkirtFace, -eastSkirtCenter, eastSkirtLen, false);
 
             // Corridor walls: solid spans between the 1.8 m door gaps, clipped to the outer inner faces.
             float[] spanStart = { -19.4f, -12.6f, -1.1f, 9.4f, 19.9f };
@@ -248,7 +254,12 @@ namespace Infected.EditorTools
             // continuous; the corridor walls break at the door gaps.
             float crownY = WallHeight - 0.05f;
             DressBox(trim, "Crown_OuterWest", OuterWestX + WallThickness * 0.5f, crownY, 0f, 0.05f, 0.05f, 29.0f, matWallLintel);
-            DressBox(trim, "Crown_OuterEast", OuterEastX - WallThickness * 0.5f, crownY, 0f, 0.05f, 0.05f, 29.0f, matWallLintel);
+            // East crown split around the corridor arch (header crown runs across the opening at the ceiling line).
+            float eastCrownCenter = (CorridorArchHalfWidth + 14.4f) * 0.5f;
+            float eastCrownLen = 14.4f - CorridorArchHalfWidth;
+            DressBox(trim, "Crown_OuterEast_N", OuterEastX - WallThickness * 0.5f, crownY, eastCrownCenter, 0.05f, 0.05f, eastCrownLen, matWallLintel);
+            DressBox(trim, "Crown_OuterEast_S", OuterEastX - WallThickness * 0.5f, crownY, -eastCrownCenter, 0.05f, 0.05f, eastCrownLen, matWallLintel);
+            DressBox(trim, "Crown_OuterEast_Arch", OuterEastX - WallThickness * 0.5f, crownY, 0f, 0.05f, 0.05f, CorridorArchHalfWidth * 2f, matWallLintel);
             DressBox(trim, "Crown_OuterNorth", 2.5f, crownY, OuterNorthZ - WallThickness * 0.5f, 43.6f, 0.05f, 0.05f, matWallLintel);
             DressBox(trim, "Crown_OuterSouth", 2.5f, crownY, OuterSouthZ + WallThickness * 0.5f, 43.6f, 0.05f, 0.05f, matWallLintel);
 
@@ -291,7 +302,8 @@ namespace Infected.EditorTools
             DressBox(trim, "Conduit_CorrS", 2.5f, y, -1.70f, 43.6f, 0.05f, 0.05f, matMetal);
             // A single vertical conduit drop on each corridor end wall.
             DressBox(trim, "Conduit_Drop_W", OuterWestX + WallThickness * 0.5f, 1.6f, 0f, 0.05f, 2.6f, 0.05f, matMetal);
-            DressBox(trim, "Conduit_Drop_E", OuterEastX - WallThickness * 0.5f, 1.6f, 0f, 0.05f, 2.6f, 0.05f, matMetal);
+            // East conduit drops on the arch jamb (the old corridor-end wall is open to the East Gallery).
+            DressBox(trim, "Conduit_Drop_E", OuterEastX - WallThickness * 0.5f, 1.6f, CorridorArchHalfWidth + 0.28f, 0.05f, 2.6f, 0.05f, matMetal);
         }
 
         /// <summary>

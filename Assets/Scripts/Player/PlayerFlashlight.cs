@@ -16,14 +16,46 @@ namespace Infected
         [SerializeField] private KeyCode toggleKey = KeyCode.F;
         [SerializeField] private bool startsOn = true;
 
+        [Header("Beam boost (Night legibility)")]
+        [Tooltip("Multiplier applied to the authored spotlight intensity on Awake.")]
+        [SerializeField] private float brightnessMultiplier = 1.7f;
+        [Tooltip("Multiplier applied to the authored spotlight range on Awake.")]
+        [SerializeField] private float rangeMultiplier = 1.6f;
+        [Tooltip("Minimum outer cone angle (degrees) after the boost.")]
+        [SerializeField] private float minSpotAngle = 68f;
+        [Tooltip("Minimum inner cone angle (degrees) after the boost.")]
+        [SerializeField] private float minInnerSpotAngle = 40f;
+        [Tooltip("Slightly cooler/paler tungsten so the beam separates cleanly from the blue moonlight.")]
+        [SerializeField] private Color boostedColor = new Color(1f, 0.94f, 0.82f);
+
         private PlayerControlLock controlLock;
         private PlayerState playerState;
+        private bool beamBoosted;
 
         private void Awake()
         {
             if (flashlight == null) flashlight = GetComponentInChildren<Light>(true);
             if (flashlight != null && flashlight.cookie == null) flashlight.cookie = GetOrCreateSoftCookie();
+            ApplyBeamBoost();
             ResolveOwners();
+        }
+
+        /// <summary>
+        /// Boosts the authored spot light once on Awake so the cone reaches across rooms and cuts
+        /// through the Night moonlight/fog; serialized fields let the scene keep its base values.
+        /// </summary>
+        private void ApplyBeamBoost()
+        {
+            if (beamBoosted || flashlight == null) return;
+            beamBoosted = true;
+            if (brightnessMultiplier > 0f) flashlight.intensity *= brightnessMultiplier;
+            if (rangeMultiplier > 0f) flashlight.range *= rangeMultiplier;
+            flashlight.spotAngle = Mathf.Clamp(Mathf.Max(flashlight.spotAngle, minSpotAngle), 1f, 179f);
+            if (flashlight.innerSpotAngle > 0f)
+            {
+                flashlight.innerSpotAngle = Mathf.Clamp(Mathf.Max(flashlight.innerSpotAngle, minInnerSpotAngle), 1f, flashlight.spotAngle - 1f);
+            }
+            flashlight.color = boostedColor;
         }
 
         /// <summary>

@@ -18,6 +18,29 @@ import bpy
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+TEX_DIR = os.path.abspath(os.path.join(HERE, "..", "..", "Assets", "Art", "Textures"))
+
+
+def attach_albedo(mat, filename):
+    """Wire an external albedo PNG (Assets/Art/Textures) into the Principled Base Color."""
+    path = os.path.join(TEX_DIR, filename)
+    if not os.path.exists(path):
+        print(f"[BuildProps] WARN albedo missing: {path}")
+        return
+    img = bpy.data.images.load(path, check_existing=True)
+    try:
+        img.colorspace_settings.name = "sRGB"
+    except Exception:
+        pass
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    if bsdf is None:
+        return
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.interpolation = "Linear"
+    tex.location = (-320, 220)
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
 
 
 # --------------------------------------------------------------------------- #
@@ -144,9 +167,11 @@ def save_blend(name):
 
 def build_baseball_bat():
     reset_scene()
-    wood = make_material("M_BatWood", (0.62, 0.42, 0.22), roughness=0.55)
-    tape = make_material("M_BatGrip", (0.06, 0.06, 0.07), roughness=0.9)
-    cap = make_material("M_BatCap", (0.88, 0.86, 0.80), roughness=0.5)
+    # Colour polish: warm honey wood + pale taped band/grip so the bat reads under sun and flashlight.
+    wood = make_material("M_BatWood", (0.82, 0.56, 0.27), roughness=0.40)
+    attach_albedo(wood, "T_BaseballBat_Albedo.png")
+    tape = make_material("M_BatGrip", (0.24, 0.15, 0.09), roughness=0.88)
+    cap = make_material("M_BatCap", (0.93, 0.88, 0.76), roughness=0.50)
 
     parts = []
     # Knob + handle + tapered barrel + rounded end cap, all along +Z.
@@ -170,11 +195,13 @@ def build_baseball_bat():
 
 def build_rubber_chicken():
     reset_scene()
-    yellow = make_material("M_ChickenRubber", (0.94, 0.80, 0.18), roughness=0.38)
-    red = make_material("M_ChickenComb", (0.82, 0.16, 0.10), roughness=0.5)
-    orange = make_material("M_ChickenBeak", (0.95, 0.52, 0.10), roughness=0.45)
-    black = make_material("M_ChickenEye", (0.03, 0.03, 0.03), roughness=0.3)
-    foot = make_material("M_ChickenFoot", (0.93, 0.55, 0.12), roughness=0.5)
+    # Colour polish: bright saturated rubber-chicken yellow, glossy rubber, vivid beak/comb/feet.
+    yellow = make_material("M_ChickenRubber", (1.00, 0.86, 0.05), roughness=0.28)
+    attach_albedo(yellow, "T_RubberChicken_Albedo.png")
+    red = make_material("M_ChickenComb", (0.95, 0.10, 0.07), roughness=0.45)
+    orange = make_material("M_ChickenBeak", (1.00, 0.50, 0.04), roughness=0.40)
+    black = make_material("M_ChickenEye", (0.02, 0.02, 0.02), roughness=0.15)
+    foot = make_material("M_ChickenFoot", (1.00, 0.55, 0.06), roughness=0.45)
 
     parts = []
     # Body: upright-ish oval, wider than deep.
@@ -211,10 +238,12 @@ def build_rubber_chicken():
 
 def build_foam_hammer():
     reset_scene()
-    foam = make_material("M_HammerFoam", (0.16, 0.50, 0.74), roughness=0.85)
-    band = make_material("M_HammerBand", (0.95, 0.48, 0.12), roughness=0.8)
-    grip = make_material("M_HammerGrip", (0.08, 0.08, 0.09), roughness=0.9)
-    cap = make_material("M_HammerCap", (0.92, 0.92, 0.90), roughness=0.8)
+    # Colour polish: vibrant cyan foam + hot-pink safety bands so the mallet pops in hand.
+    foam = make_material("M_HammerFoam", (0.06, 0.62, 0.96), roughness=0.82)
+    attach_albedo(foam, "T_FoamHammer_Albedo.png")
+    band = make_material("M_HammerBand", (1.00, 0.25, 0.62), roughness=0.75)
+    grip = make_material("M_HammerGrip", (0.06, 0.07, 0.09), roughness=0.9)
+    cap = make_material("M_HammerCap", (0.95, 0.95, 0.93), roughness=0.75)
 
     parts = []
     # Handle along +Z with grip wrap and pommel.

@@ -445,6 +445,245 @@ def make_generator_hum():
 
 
 # --------------------------------------------------------------------------- #
+# Remaining SfxSynth fallback slots (HoldTick, UiOpen, UiClose, RoleSwitch,
+# WinStinger, LoseStinger) — replaces the last 6 synthesized slots.
+# --------------------------------------------------------------------------- #
+
+def make_hold_tick():
+    n = npcm(0.075)
+    rng = random.Random(22)
+    out = [0.0] * n
+    # Tiny wooden UI tick: soft sine ping with a micro click transient.
+    for i in range(n):
+        t = i / SR
+        env = min(1.0, t / 0.0015) * math.exp(-t / 0.017)
+        out[i] = (math.sin(TWO_PI * 1320.0 * t) + 0.35 * math.sin(TWO_PI * 2640.0 * t)) * env
+    click = highpass(white_noise(npcm(0.012), rng), 2500)
+    mix(out, [c * e for c, e in zip(click, decay_env(len(click), 0.0025))], 0.5, 0)
+    return lowpass(out, 9000)
+
+
+def make_ui_open():
+    n = npcm(0.15)
+    rng = random.Random(23)
+    out = [0.0] * n
+    phase = 0.0
+    for i in range(n):
+        t = i / SR
+        f = 440.0 + 300.0 * min(1.0, t / 0.085)
+        phase += TWO_PI * f / SR
+        env = min(1.0, t / 0.005) * math.exp(-t / 0.085)
+        out[i] = (math.sin(phase) * 0.85 + 0.2 * math.sin(phase * 2.0)) * env
+    tick = highpass(white_noise(npcm(0.02), rng), 1800)
+    mix(out, [c * e for c, e in zip(tick, decay_env(len(tick), 0.004))], 0.55, int(0.004 * SR))
+    return out
+
+
+def make_ui_close():
+    n = npcm(0.14)
+    rng = random.Random(24)
+    out = [0.0] * n
+    phase = 0.0
+    for i in range(n):
+        t = i / SR
+        f = 620.0 - 260.0 * min(1.0, t / 0.095)
+        phase += TWO_PI * f / SR
+        env = min(1.0, t / 0.005) * math.exp(-t / 0.07)
+        out[i] = (math.sin(phase) * 0.85 + 0.18 * math.sin(phase * 2.0)) * env
+    tick = highpass(white_noise(npcm(0.018), rng), 1600)
+    mix(out, [c * e for c, e in zip(tick, decay_env(len(tick), 0.004))], 0.5, 0)
+    return out
+
+
+def make_role_switch():
+    n = npcm(0.48)
+    rng = random.Random(25)
+    out = [0.0] * n
+    # Eerie two-note sting: tritone swell + breathy whoosh rising under it.
+    for start, f, amp in ((0.0, 392.0, 0.8), (0.14, 554.37, 0.75), (0.28, 783.99, 0.35)):
+        m = npcm(0.30)
+        for i in range(m):
+            t = i / SR
+            env = min(1.0, t / 0.008) * math.exp(-t / 0.11)
+            v = math.sin(TWO_PI * f * t) + 0.35 * math.sin(TWO_PI * f * 1.006 * t) + 0.2 * math.sin(TWO_PI * f * 2.0 * t)
+            j = int(start * SR) + i
+            if j < n:
+                out[j] += v * env * amp * 0.6
+    whoosh = bandpass(white_noise(n, rng), 900, 1.2)
+    for i in range(n):
+        t = i / SR
+        env = math.sin(math.pi * min(1.0, t / 0.46)) ** 1.6
+        out[i] += whoosh[i] * 0.5 * env
+    return lowpass(out, 7500)
+
+
+def make_win_stinger():
+    n = npcm(1.15)
+    out = [0.35 * 0.0] * n
+    # Rising major arpeggio C5-E5-G5-C6-E6 on soft bell tones + airy shimmer tail.
+    notes = ((0.00, 523.25, 0.55), (0.11, 659.25, 0.55), (0.22, 783.99, 0.55),
+             (0.33, 1046.5, 0.62), (0.47, 1318.5, 0.45), (0.47, 1046.5, 0.35))
+    for start, freq, amp in notes:
+        m = npcm(0.62)
+        for i in range(m):
+            t = i / SR
+            env = min(1.0, t / 0.004) * math.exp(-t / 0.22)
+            bell = math.sin(TWO_PI * freq * t) + 0.32 * math.sin(TWO_PI * freq * 2.0 * t) * math.exp(-t / 0.09)
+            bell += 0.14 * math.sin(TWO_PI * freq * 3.0 * t) * math.exp(-t / 0.05)
+            j = int(start * SR) + i
+            if j < n:
+                out[j] += bell * env * amp * 0.45
+    # Gentle low pad underneath for body.
+    for i in range(n):
+        t = i / SR
+        env = min(1.0, t / 0.06) * min(1.0, (1.15 - t) / 0.30)
+        out[i] += (math.sin(TWO_PI * 130.81 * t) * 0.16 + math.sin(TWO_PI * 196.0 * t) * 0.10) * env
+    return out
+
+
+def make_lose_stinger():
+    n = npcm(1.25)
+    rng = random.Random(26)
+    out = [0.0] * n
+    # Descending detuned minor line D5-A4-F4-D4 over a dark low drone with tape-wobble.
+    notes = ((0.00, 587.33, 0.50), (0.20, 440.0, 0.55), (0.42, 349.23, 0.58),
+             (0.66, 293.66, 0.62), (0.66, 146.83, 0.34))
+    for start, freq, amp in notes:
+        m = npcm(0.72)
+        phase = 0.0
+        for i in range(m):
+            t = i / SR
+            wob = 1.0 + 0.006 * math.sin(TWO_PI * 5.2 * t)
+            phase += TWO_PI * freq * wob / SR
+            env = min(1.0, t / 0.02) * math.exp(-t / 0.30)
+            v = math.sin(phase) + 0.3 * math.sin(phase * 2.0) + 0.15 * math.sin(phase * 0.5)
+            j = int(start * SR) + i
+            if j < n:
+                out[j] += v * env * amp * 0.42
+    drone = lowpass(white_noise(n, rng), 180)
+    for i in range(n):
+        t = i / SR
+        env = min(1.0, t / 0.12) * min(1.0, (1.25 - t) / 0.45)
+        out[i] += math.sin(TWO_PI * 61.74 * t) * 0.18 * env + drone[i] * 0.4 * env
+    return lowpass(out, 6500)
+
+
+# --------------------------------------------------------------------------- #
+# Variants: 3 extra takes each for SFX_Bonk, SFX_Squeak, SFX_Boing so
+# ClassmateMechanicsPrototype / future Sfx wiring can rotate pitches.
+# --------------------------------------------------------------------------- #
+
+def make_bonk_variant(seed, modes, dur=0.22, crack=0.9, crack_tau=0.012):
+    rng = random.Random(seed)
+    n = npcm(dur)
+    out = [0.0] * n
+    m = npcm(0.05)
+    burst = lowpass(highpass(white_noise(m, rng), 180), 2600)
+    mix(out, [b * e for b, e in zip(burst, decay_env(m, crack_tau))], crack, 0)
+    for freq, amp, tau in modes:
+        for i in range(n):
+            t = i / SR
+            out[i] += math.sin(TWO_PI * freq * t) * amp * math.exp(-t / tau)
+    return out
+
+
+def make_bonk_deep():
+    return make_bonk_variant(31, ((118.0, 1.0, 0.085), (265.0, 0.55, 0.06), (590.0, 0.28, 0.035), (1040.0, 0.14, 0.022)), dur=0.30, crack=1.0, crack_tau=0.016)
+
+
+def make_bonk_woody():
+    return make_bonk_variant(32, ((255.0, 1.0, 0.052), (540.0, 0.58, 0.036), (1090.0, 0.34, 0.024), (1820.0, 0.18, 0.015)), dur=0.18, crack=1.15, crack_tau=0.009)
+
+
+def make_bonk_hollow():
+    # Hollow plastic bin / locker-like knock: close modes with slow beating.
+    rng = random.Random(33)
+    n = npcm(0.26)
+    out = [0.0] * n
+    m = npcm(0.04)
+    burst = bandpass(white_noise(m, rng), 900, 1.4)
+    mix(out, [b * e for b, e in zip(burst, decay_env(m, 0.010))], 0.8, 0)
+    for freq, amp, tau in ((152.0, 1.0, 0.10), (231.0, 0.62, 0.085), (316.0, 0.42, 0.06), (612.0, 0.25, 0.035)):
+        for i in range(n):
+            t = i / SR
+            beat = 0.82 + 0.18 * math.sin(TWO_PI * 6.5 * t)
+            out[i] += math.sin(TWO_PI * freq * t) * amp * math.exp(-t / tau) * beat
+    return out
+
+
+def make_squeak_variant(seed, dur, base_f, bend, bend_t, warble_hz, warble_amt, double_chirp=False):
+    rng = random.Random(seed)
+    n = npcm(dur)
+    out = [0.0] * n
+    for i in range(n):
+        t = i / SR
+        u = min(1.0, t / dur)
+        arc = math.sin(math.pi * min(1.0, u / bend_t))
+        if double_chirp:
+            arc *= 0.55 + 0.45 * (1.0 if math.sin(TWO_PI * 7.0 * t) > -0.2 else 0.25)
+        base = base_f + bend * arc
+        freq = base * (1.0 + warble_amt * math.sin(TWO_PI * warble_hz * t))
+        phase = TWO_PI * freq * t
+        env = min(1.0, t / 0.012) * min(1.0, (dur - t) / 0.04)
+        out[i] = (math.sin(phase) * 0.8 + 0.24 * math.sin(phase * 2.0) + 0.1 * math.sin(phase * 3.0)) * env
+    # Subtle rubbery breath noise for air squeeze.
+    breath = bandpass(white_noise(n, rng), 2600, 1.8)
+    for i in range(n):
+        t = i / SR
+        out[i] += breath[i] * 0.12 * math.sin(math.pi * min(1.0, t / dur))
+    return out
+
+
+def make_squeak_high():
+    return make_squeak_variant(41, 0.22, 1080.0, 780.0, 0.85, 46.0, 0.07)
+
+
+def make_squeak_panic():
+    return make_squeak_variant(42, 0.38, 760.0, 860.0, 0.95, 52.0, 0.09, double_chirp=True)
+
+
+def make_squeak_short():
+    return make_squeak_variant(43, 0.15, 900.0, 620.0, 0.70, 40.0, 0.06)
+
+
+def make_boing_variant(seed, dur, base_f, wobble_hz, wobble_amt, decay_tau, wobble_tau):
+    n = npcm(dur)
+    out = [0.0] * n
+    phase = 0.0
+    for i in range(n):
+        t = i / SR
+        wobble = 1.0 + wobble_amt * math.sin(TWO_PI * wobble_hz * t) * math.exp(-t / wobble_tau)
+        freq = base_f * wobble
+        phase += TWO_PI * freq / SR
+        env = min(1.0, t / 0.008) * math.exp(-t / decay_tau)
+        out[i] = (math.sin(phase) * 0.75 + math.sin(phase * 2.01) * 0.25 + math.sin(phase * 3.02) * 0.12) * env
+    return out
+
+
+def make_boing_long():
+    return make_boing_variant(51, 0.58, 118.0, 8.5, 0.24, 0.23, 0.30)
+
+
+def make_boing_wobble():
+    return make_boing_variant(52, 0.46, 165.0, 19.0, 0.38, 0.17, 0.20)
+
+
+def make_boing_thump():
+    # Short punchy foam hit with a quick boing tail.
+    n = npcm(0.30)
+    rng = random.Random(53)
+    out = [0.0] * n
+    m = npcm(0.035)
+    thud = [math.sin(TWO_PI * (140.0 - 55.0 * i / m) * i / SR) * math.exp(-i / (0.014 * SR)) for i in range(m)]
+    mix(out, thud, 1.0, 0)
+    boing = make_boing_variant(54, 0.26, 205.0, 14.0, 0.25, 0.09, 0.12)
+    mix(out, boing, 0.75, int(0.018 * SR))
+    slap = bandpass(white_noise(npcm(0.03), rng), 1300, 1.1)
+    mix(out, [s * e for s, e in zip(slap, decay_env(len(slap), 0.008))], 0.35, 0)
+    return out
+
+
+# --------------------------------------------------------------------------- #
 # Main
 # --------------------------------------------------------------------------- #
 
@@ -466,6 +705,23 @@ GENERATORS = [
     ("SFX_Cough.wav", make_cough, -1.0, 15.0),
     ("SFX_VentCrawl.wav", make_vent_crawl, -1.0, 15.0),
     ("AMB_GeneratorHum.wav", make_generator_hum, -3.0, 0.0),
+    # Remaining SfxSynth fallback slots (6) — one-shots, mono 44.1 kHz / 16-bit PCM, -1.0 dBFS peak.
+    ("SFX_HoldTick.wav", make_hold_tick, -1.0, 8.0),
+    ("SFX_UiOpen.wav", make_ui_open, -1.0, 10.0),
+    ("SFX_UiClose.wav", make_ui_close, -1.0, 10.0),
+    ("SFX_RoleSwitch.wav", make_role_switch, -1.0, 18.0),
+    ("SFX_WinStinger.wav", make_win_stinger, -1.0, 20.0),
+    ("SFX_LoseStinger.wav", make_lose_stinger, -1.0, 20.0),
+    # Comedic bonk / squeak / boing variants (3 takes each).
+    ("SFX_BonkDeep.wav", make_bonk_deep, -1.0, 14.0),
+    ("SFX_BonkWoody.wav", make_bonk_woody, -1.0, 10.0),
+    ("SFX_BonkHollow.wav", make_bonk_hollow, -1.0, 14.0),
+    ("SFX_SqueakHigh.wav", make_squeak_high, -1.0, 10.0),
+    ("SFX_SqueakPanic.wav", make_squeak_panic, -1.0, 12.0),
+    ("SFX_SqueakShort.wav", make_squeak_short, -1.0, 8.0),
+    ("SFX_BoingLong.wav", make_boing_long, -1.0, 18.0),
+    ("SFX_BoingWobble.wav", make_boing_wobble, -1.0, 16.0),
+    ("SFX_BoingThump.wav", make_boing_thump, -1.0, 14.0),
 ]
 
 

@@ -15,9 +15,13 @@ namespace Infected
         public Color moonColor = new Color(0.55f, 0.65f, 1f);
         [Tooltip("Moon intensity multiplier against MoonLight's authored intensity.")]
         public float moonIntensity = 0f;
+        [Tooltip("Directional moonlight euler angle (pitch down, yaw). Streams through the east wing glazing at night.")]
+        public Vector3 moonEuler = new Vector3(30f, -62f, 0f);
         public Color ambientColor = new Color(0.35f, 0.37f, 0.42f);
         public Color fogColor = new Color(0.4f, 0.42f, 0.48f);
         public float fogDensity = 0.01f;
+        [Tooltip("Exterior sky / camera clear colour so windows and the open courtyard show the time of day.")]
+        public Color skyColor = new Color(0.03f, 0.04f, 0.08f);
     }
 
     /// <summary>
@@ -32,8 +36,6 @@ namespace Infected
 
         /// <summary>Fallback durations in seconds: Morning, Day, Dusk, Night, Meeting.</summary>
         public static readonly float[] DefaultPhaseDurations = { 30f, 90f, 30f, 60f, 20f };
-
-        private static readonly Vector3 MoonEuler = new Vector3(55f, 200f, 0f);
 
         private static readonly GamePhase[] PhaseOrder =
         {
@@ -126,9 +128,13 @@ namespace Infected
         private LightShadows appliedSunShadows;
         private Color appliedMoonColor;
         private float appliedMoonIntensity;
+        private Vector3 appliedMoonEuler;
         private Color appliedAmbientColor;
         private Color appliedFogColor;
         private float appliedFogDensity;
+        private Camera skyCamera;
+        private Color appliedSkyColor;
+        private bool skyApplied;
 
         private static bool IsRoundOver => GameManager.Instance != null && GameManager.Instance.IsRoundOver;
 
@@ -523,24 +529,39 @@ namespace Infected
             changed |= SanitizeColor(ref profile.moonColor, fallback.moonColor);
             changed |= SanitizeColor(ref profile.ambientColor, fallback.ambientColor);
             changed |= SanitizeColor(ref profile.fogColor, fallback.fogColor);
-
-            Vector3 euler = profile.sunEuler;
-            if (!IsFinite(euler.x) || !IsFinite(euler.y) || !IsFinite(euler.z))
+            // Older serialized scenes have no skyColor (defaults to clear black) — fall back to the default sky.
+            if (profile.skyColor.a <= 0.0001f && profile.skyColor.maxColorComponent <= 0.0001f)
             {
-                profile.sunEuler = fallback.sunEuler;
+                profile.skyColor = fallback.skyColor;
                 changed = true;
             }
             else
             {
-                Vector3 clamped = new Vector3(Mathf.Clamp(euler.x, -90f, 90f), Mathf.Clamp(euler.y, -360f, 360f), Mathf.Clamp(euler.z, -90f, 90f));
-                if (clamped != euler)
-                {
-                    profile.sunEuler = clamped;
-                    changed = true;
-                }
+                changed |= SanitizeColor(ref profile.skyColor, fallback.skyColor);
             }
 
+            changed |= SanitizeEuler(ref profile.sunEuler, fallback.sunEuler, false);
+            changed |= SanitizeEuler(ref profile.moonEuler, fallback.moonEuler, true);
+
             return changed;
+        }
+
+        private static bool SanitizeEuler(ref Vector3 euler, Vector3 fallback, bool rejectZero)
+        {
+            Vector3 original = euler;
+            if (!IsFinite(euler.x) || !IsFinite(euler.y) || !IsFinite(euler.z))
+            {
+                euler = fallback;
+                return true;
+            }
+            // Legacy profiles serialized before moonEuler existed load as (0,0,0); that is not a valid moon angle.
+            if (rejectZero && euler.sqrMagnitude < 0.0001f)
+            {
+                euler = fallback;
+                return true;
+            }
+            euler = new Vector3(Mathf.Clamp(euler.x, -90f, 90f), Mathf.Clamp(euler.y, -360f, 360f), Mathf.Clamp(euler.z, -90f, 90f));
+            return euler != original;
         }
 
         private static bool SanitizeFloat(ref float value, float fallback, float min, float max)
@@ -573,77 +594,86 @@ namespace Infected
         {
             // moonIntensity is a multiplier against MoonLight's authored intensity (0.3 in the built scene).
 
-            // Horror polish pass: ambient cut roughly in half, fog darker and denser so corridors
-            // fall into shadow and the [F] flashlight carries the mid/far range.
+            // Real day-sun / night-moon pass (east wing + courtyard): the sun and moon both sit on the
+            // courtyard (east / south-east) side so their light streams diagonally through the gallery
+            // glazing and library windows. Yaw is negative (light travels -X / +Z); low pitch = long shafts.
+            // sunEuler / moonEuler: (pitch down, yaw, 0). moonIntensity is a multiplier on MoonLight's
+            // authored 0.30 intensity. skyColor drives the camera background seen over the courtyard parapet.
 
-            // Visibility pass: ambient raised roughly 35-45% across the lit phases so wainscoting, ceiling
-            // grid lines and doorway silhouettes read cleanly while the fixture pools carry the mood.
-
-            // Morning — pale rose sunrise, soft damp fog.
+            // Morning — warm golden-white low sun raking in from the east; soft damp rose-grey sky.
             PhaseLighting morning = new PhaseLighting
             {
-                sunColor = new Color(0.95f, 0.76f, 0.62f),
-                sunIntensity = 0.72f,
-                sunEuler = new Vector3(18f, -35f, 0f),
-                moonColor = new Color(0.55f, 0.65f, 1f),
-                moonIntensity = 0.15f,
-                ambientColor = new Color(0.275f, 0.255f, 0.285f),
-                fogColor = new Color(0.26f, 0.22f, 0.23f),
-                fogDensity = 0.042f
+                sunColor = new Color(1.0f, 0.87f, 0.70f),
+                sunIntensity = 1.10f,
+                sunEuler = new Vector3(14f, -64f, 0f),
+                moonColor = new Color(0.56f, 0.66f, 1f),
+                moonIntensity = 0.12f,
+                moonEuler = new Vector3(34f, -58f, 0f),
+                ambientColor = new Color(0.270f, 0.235f, 0.245f),
+                fogColor = new Color(0.30f, 0.25f, 0.25f),
+                fogDensity = 0.030f,
+                skyColor = new Color(0.46f, 0.41f, 0.45f, 1f)
             };
 
-            // Day — moody overcast/fluorescent institutional light. Desaturated cool-gray/green, still
-            // readable for tasks but flat and heavy like a school under grey fluorescent tubes.
+            // Day — bright golden-white sun from the east-south-east, clearly readable daylight bounce.
             PhaseLighting day = new PhaseLighting
             {
-                sunColor = new Color(0.78f, 0.80f, 0.80f),
-                sunIntensity = 0.64f,
-                sunEuler = new Vector3(52f, -32f, 0f),
+                sunColor = new Color(1.0f, 0.95f, 0.84f),
+                sunIntensity = 1.25f,
+                sunEuler = new Vector3(54f, -28f, 0f),
                 moonColor = new Color(0.55f, 0.65f, 1f),
                 moonIntensity = 0f,
-                ambientColor = new Color(0.245f, 0.27f, 0.26f),
-                fogColor = new Color(0.13f, 0.15f, 0.17f),
-                fogDensity = 0.045f
+                moonEuler = new Vector3(34f, -58f, 0f),
+                ambientColor = new Color(0.265f, 0.290f, 0.285f),
+                fogColor = new Color(0.24f, 0.27f, 0.30f),
+                fogDensity = 0.024f,
+                skyColor = new Color(0.49f, 0.54f, 0.60f, 1f)
             };
 
-            // Dusk — warm-sickly amber sun sinking into cold blue shadows; long ominous light.
+            // Dusk — low orange-amber sunset raking almost horizontally from the east; long shadows, cool fill.
             PhaseLighting dusk = new PhaseLighting
             {
-                sunColor = new Color(1f, 0.42f, 0.16f),
-                sunIntensity = 0.42f,
-                sunEuler = new Vector3(8f, 24f, 0f),
-                moonColor = new Color(0.48f, 0.58f, 0.95f),
-                moonIntensity = 0.34f,
-                ambientColor = new Color(0.155f, 0.105f, 0.125f),
-                fogColor = new Color(0.16f, 0.07f, 0.05f),
-                fogDensity = 0.085f
+                sunColor = new Color(1.0f, 0.44f, 0.16f),
+                sunIntensity = 0.66f,
+                sunEuler = new Vector3(7f, -80f, 0f),
+                moonColor = new Color(0.46f, 0.56f, 0.95f),
+                moonIntensity = 0.70f,
+                moonEuler = new Vector3(26f, -54f, 0f),
+                ambientColor = new Color(0.155f, 0.105f, 0.145f),
+                fogColor = new Color(0.20f, 0.095f, 0.06f),
+                fogDensity = 0.055f,
+                skyColor = new Color(0.52f, 0.28f, 0.16f, 1f)
             };
 
-            // Night — genuinely dark and claustrophobic. Cold moonlight, near-zero ambient, thick
-            // Exponential Squared fog so the flashlight, glowing PC screens and emergency lights pop.
+            // Night — cool blue-silver moon from the east-south-east streaming through the glazing; dark
+            // blue interiors, thick Exponential Squared fog, flashlight and emissive screens pop.
             PhaseLighting night = new PhaseLighting
             {
                 sunColor = new Color(0.22f, 0.30f, 0.55f),
                 sunIntensity = 0.02f,
                 sunEuler = new Vector3(12f, 140f, 0f),
-                moonColor = new Color(0.42f, 0.55f, 1f),
-                moonIntensity = 0.55f,
-                ambientColor = new Color(0.030f, 0.038f, 0.068f),
+                moonColor = new Color(0.50f, 0.62f, 1.0f),
+                moonIntensity = 1.45f,
+                moonEuler = new Vector3(30f, -62f, 0f),
+                ambientColor = new Color(0.030f, 0.038f, 0.070f),
                 fogColor = new Color(0.006f, 0.010f, 0.024f),
-                fogDensity = 0.135f
+                fogDensity = 0.135f,
+                skyColor = new Color(0.022f, 0.032f, 0.072f, 1f)
             };
 
-            // Meeting — dim neutral emergency light.
+            // Meeting — dim neutral emergency light with a faint cold moon fill.
             PhaseLighting meeting = new PhaseLighting
             {
                 sunColor = new Color(0.7f, 0.76f, 0.88f),
-                sunIntensity = 0.28f,
-                sunEuler = new Vector3(60f, -10f, 0f),
+                sunIntensity = 0.24f,
+                sunEuler = new Vector3(58f, -20f, 0f),
                 moonColor = new Color(0.55f, 0.65f, 1f),
-                moonIntensity = 0.42f,
-                ambientColor = new Color(0.125f, 0.135f, 0.175f),
+                moonIntensity = 0.85f,
+                moonEuler = new Vector3(34f, -56f, 0f),
+                ambientColor = new Color(0.10f, 0.11f, 0.15f),
                 fogColor = new Color(0.055f, 0.065f, 0.098f),
-                fogDensity = 0.065f
+                fogDensity = 0.065f,
+                skyColor = new Color(0.14f, 0.16f, 0.22f, 1f)
             };
 
             return new[] { morning, day, dusk, night, meeting };
@@ -688,9 +718,11 @@ namespace Infected
             currentLighting.sunEuler = Vector3.Lerp(currentLighting.sunEuler, target.sunEuler, t);
             currentLighting.moonColor = Color.Lerp(currentLighting.moonColor, target.moonColor, t);
             currentLighting.moonIntensity = Mathf.Lerp(currentLighting.moonIntensity, target.moonIntensity, t);
+            currentLighting.moonEuler = Vector3.Lerp(currentLighting.moonEuler, target.moonEuler, t);
             currentLighting.ambientColor = Color.Lerp(currentLighting.ambientColor, target.ambientColor, t);
             currentLighting.fogColor = Color.Lerp(currentLighting.fogColor, target.fogColor, t);
             currentLighting.fogDensity = Mathf.Lerp(currentLighting.fogDensity, target.fogDensity, t);
+            currentLighting.skyColor = Color.Lerp(currentLighting.skyColor, target.skyColor, t);
 
             if (IsAtTarget(target))
             {
@@ -708,9 +740,11 @@ namespace Infected
                 && (currentLighting.sunEuler - target.sunEuler).sqrMagnitude <= EulerEpsilon * EulerEpsilon
                 && ColorClose(currentLighting.moonColor, target.moonColor)
                 && Mathf.Abs(currentLighting.moonIntensity - target.moonIntensity) <= ValueEpsilon
+                && (currentLighting.moonEuler - target.moonEuler).sqrMagnitude <= EulerEpsilon * EulerEpsilon
                 && ColorClose(currentLighting.ambientColor, target.ambientColor)
                 && ColorClose(currentLighting.fogColor, target.fogColor)
-                && Mathf.Abs(currentLighting.fogDensity - target.fogDensity) <= DensityEpsilon;
+                && Mathf.Abs(currentLighting.fogDensity - target.fogDensity) <= DensityEpsilon
+                && ColorClose(currentLighting.skyColor, target.skyColor);
         }
 
         private static bool ColorClose(Color a, Color b)
@@ -765,9 +799,10 @@ namespace Infected
                 }
 
                 float moonIntensity = Mathf.Max(0f, currentLighting.moonIntensity) * moonBaseIntensity;
-                if (!moonApplied)
+                if (!moonApplied || (appliedMoonEuler - currentLighting.moonEuler).sqrMagnitude > 1e-10f)
                 {
-                    moonLight.transform.rotation = Quaternion.Euler(MoonEuler);
+                    moonLight.transform.rotation = Quaternion.Euler(currentLighting.moonEuler);
+                    appliedMoonEuler = currentLighting.moonEuler;
                 }
                 if (!moonApplied || appliedMoonColor != currentLighting.moonColor)
                 {
@@ -809,6 +844,21 @@ namespace Infected
                     RenderSettings.fogDensity = currentLighting.fogDensity;
                     appliedFogDensity = currentLighting.fogDensity;
                 }
+
+                // Exterior sky: the camera clears to the phase sky colour so the open courtyard, the
+                // gallery glazing and the library windows read the time of day at a glance.
+                if (skyCamera == null) skyCamera = Camera.main;
+                if (skyCamera != null)
+                {
+                    Color sky = currentLighting.skyColor;
+                    sky.a = 1f;
+                    if (!skyApplied || appliedSkyColor != sky)
+                    {
+                        skyCamera.backgroundColor = sky;
+                        appliedSkyColor = sky;
+                        skyApplied = true;
+                    }
+                }
             }
             appliedDriveRenderSettings = driveRenderSettings;
         }
@@ -820,9 +870,11 @@ namespace Infected
             to.sunEuler = from.sunEuler;
             to.moonColor = from.moonColor;
             to.moonIntensity = from.moonIntensity;
+            to.moonEuler = from.moonEuler;
             to.ambientColor = from.ambientColor;
             to.fogColor = from.fogColor;
             to.fogDensity = from.fogDensity;
+            to.skyColor = from.skyColor;
         }
     }
 }

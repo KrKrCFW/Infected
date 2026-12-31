@@ -46,10 +46,19 @@ namespace Infected.EditorTools
         {
             GameObject lighting = CreateEmpty("Lighting", managersRoot.transform, Vector3.zero, Vector3.zero);
 
-            sunLight = CreateDirectional(lighting.transform, "SunLight", new Color(1f, 0.96f, 0.88f), 1.0f,
-                new Vector3(55f, -30f, 0f), LightShadows.Soft);
-            moonLight = CreateDirectional(lighting.transform, "MoonLight", new Color(0.55f, 0.65f, 1f), 0.3f,
-                new Vector3(55f, 200f, 0f), LightShadows.None);
+            // Real day-sun / night-moon pass: both directionals are driven per phase by DayCycleManager
+            // (CreateDefaultProfiles). Sun: warm golden-white from the east/courtyard side, readable soft
+            // shadows. Moon: cool blue-silver from the south-east with soft shadows so window shafts read.
+            sunLight = CreateDirectional(lighting.transform, "SunLight", new Color(1f, 0.95f, 0.84f), 1.25f,
+                new Vector3(54f, -28f, 0f), LightShadows.Soft);
+            sunLight.shadowStrength = 0.84f;
+            sunLight.shadowBias = 0.03f;
+            sunLight.shadowNormalBias = 0.35f;
+            moonLight = CreateDirectional(lighting.transform, "MoonLight", new Color(0.50f, 0.62f, 1f), 0.30f,
+                new Vector3(30f, -62f, 0f), LightShadows.Soft);
+            moonLight.shadowStrength = 0.55f;
+            moonLight.shadowBias = 0.03f;
+            moonLight.shadowNormalBias = 0.35f;
 
             // One fluorescent fixture per room + corridor so night phases stay navigable. Visibility pass:
             // raised from 0.36 / 0.22 to 0.80 / 0.52 so pools of light read on floors, walls and ceilings.
@@ -98,6 +107,7 @@ namespace Infected.EditorTools
                 new Vector3(OuterEastX - 0.7f, 2.75f, 0f), 0.24f, 5.5f, new Color(1f, 0.28f, 0.2f));
 
             BuildStationPoolLights(lighting.transform);
+            BuildWingLights(lighting.transform);
         }
 
         /// <summary>
@@ -172,8 +182,16 @@ namespace Infected.EditorTools
                 new Vector3(45.2f, height, WallThickness), Vector3.zero, matWall, true);
             CreatePrimitive("OuterWest", PrimitiveType.Cube, walls, new Vector3(OuterWestX, halfHeight, 0f),
                 new Vector3(WallThickness, height, 29.2f), Vector3.zero, matWall, true);
-            CreatePrimitive("OuterEast", PrimitiveType.Cube, walls, new Vector3(OuterEastX, halfHeight, 0f),
-                new Vector3(WallThickness, height, 29.2f), Vector3.zero, matWall, true);
+            // East wall: split into two spans leaving a 2.8 m wide x 2.5 m high arch at the corridor end
+            // (z -1.4..1.4) that opens into the new East Gallery / Courtyard / Library wing.
+            float eastSpan = ((OuterNorthZ + 0.1f) - CorridorArchHalfWidth) * 0.5f;
+            float eastCenterZ = (CorridorArchHalfWidth + OuterNorthZ + 0.1f) * 0.5f;
+            CreatePrimitive("OuterEast_North", PrimitiveType.Cube, walls, new Vector3(OuterEastX, halfHeight, eastCenterZ),
+                new Vector3(WallThickness, height, eastSpan * 2f), Vector3.zero, matWall, true);
+            CreatePrimitive("OuterEast_South", PrimitiveType.Cube, walls, new Vector3(OuterEastX, halfHeight, -eastCenterZ),
+                new Vector3(WallThickness, height, eastSpan * 2f), Vector3.zero, matWall, true);
+            AddWallSegment(walls, "OuterEast_ArchHeader", new Vector3(OuterEastX, 2.85f, 0f),
+                new Vector3(WallThickness, height - 2.5f, CorridorArchHalfWidth * 2f), matWallLintel);
 
             // Corridor walls with 1.8 m door gaps at each room centre x.
             List<Vector2> doors = new List<Vector2>();
@@ -187,6 +205,9 @@ namespace Infected.EditorTools
                 BuildWallAlongZ(walls, $"Partition_North_{i}", PartitionXs[i], CorridorNorthZ, OuterNorthZ);
                 BuildWallAlongZ(walls, $"Partition_South_{i}", PartitionXs[i], OuterSouthZ, CorridorSouthZ);
             }
+
+            // Expansion: East Gallery (glazed corridor) + Library wing + open-air Courtyard.
+            BuildEastWingGeometry();
         }
 
         private void BuildWallAlongX(Transform parent, string name, float z, float xStart, float xEnd, List<Vector2> gaps)

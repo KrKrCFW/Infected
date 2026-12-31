@@ -42,40 +42,40 @@ namespace Infected
         [Tooltip("Local forward distance of the prop in front of the camera (m).")] public float PROP_FORWARD = 0.45f;
         [Tooltip("Local distance of the prop below the camera centre (m).")] public float PROP_DOWN = -0.22f;
         [Tooltip("Max world distance a swing hits within (m).")] public float BONK_RANGE = 1.6f;
-        [Tooltip("Min seconds between swings.")] public float BONK_COOLDOWN = 0.4f;
-        [Tooltip("Knockback impulse applied to the bonked target (m/s).")] public float BONK_KNOCKBACK = 5f;
-        [Tooltip("Bonked target rotational spin (deg/s) applied for the spin duration.")] public float BONK_SPIN = 900f;
-        [Tooltip("Seconds of spin decay after a bonk.")] public float BONK_SPIN_TIME = 0.6f;
+        [Tooltip("Min seconds between swings.")] public float BONK_COOLDOWN = 0.42f;
+        [Tooltip("Knockback impulse applied to the bonked target (m/s).")] public float BONK_KNOCKBACK = 6.5f;
+        [Tooltip("Bonked target rotational spin (deg/s) applied for the spin duration.")] public float BONK_SPIN = 1150f;
+        [Tooltip("Seconds of spin decay after a bonk.")] public float BONK_SPIN_TIME = 0.85f;
         [Tooltip("Volume of procedural bonk sounds.")] public float BONK_VOLUME = 1f;
-        [Tooltip("Random pitch jitter applied to each bonk one-shot.")] public float BONK_PITCH_JITTER = 0.07f;
+        [Tooltip("Random pitch jitter applied to each bonk one-shot.")] public float BONK_PITCH_JITTER = 0.14f;
 
         [Header("Bonk Feedback")]
-        [Tooltip("Freeze-frame duration on a successful bonk hit (seconds, unscaled). 0 = off.")] public float HITSTOP_TIME = 0.06f;
-        [Tooltip("Camera shake rotation amplitude on a hit (degrees).")] public float SCREEN_SHAKE_STRENGTH = 2.4f;
-        [Tooltip("Camera shake positional amplitude on a hit (m).")] public float SCREEN_SHAKE_POS = 0.05f;
-        [Tooltip("Seconds the hit screen-shake lasts.")] public float SCREEN_SHAKE_DURATION = 0.18f;
-        [Tooltip("Field-of-view kick on a hit (degrees added briefly).")] public float FOV_KICK = 7f;
-        [Tooltip("How fast the FOV kick settles back (unscaled).")] public float FOV_KICK_DECAY = 9f;
+        [Tooltip("Freeze-frame duration on a successful bonk hit (seconds, unscaled). 0 = off.")] public float HITSTOP_TIME = 0.085f;
+        [Tooltip("Camera shake rotation amplitude on a hit (degrees).")] public float SCREEN_SHAKE_STRENGTH = 3.6f;
+        [Tooltip("Camera shake positional amplitude on a hit (m).")] public float SCREEN_SHAKE_POS = 0.075f;
+        [Tooltip("Seconds the hit screen-shake lasts.")] public float SCREEN_SHAKE_DURATION = 0.26f;
+        [Tooltip("Field-of-view kick on a hit (degrees added briefly).")] public float FOV_KICK = 10f;
+        [Tooltip("How fast the FOV kick settles back (unscaled).")] public float FOV_KICK_DECAY = 7f;
         [Tooltip("World-space pop text per prop kind (Bat, Chicken, Hammer, Textbook).")] public string[] BONK_POP_TEXTS = { "BONK!", "SQUEAK!", "BOING!", "WHACK!" };
         [Tooltip("World-space pop text colours per prop kind.")] public Color[] BONK_POP_COLORS = { new Color(1f, 0.62f, 0.15f), new Color(1f, 0.95f, 0.3f), new Color(0.4f, 0.9f, 1f), new Color(1f, 1f, 1f) };
         [Tooltip("World-space pop rise height (m).")] public float BONK_POP_RISE = 0.9f;
-        [Tooltip("World-space pop lifetime (seconds).")] public float BONK_POP_DURATION = 0.7f;
-        [Tooltip("World-space pop base scale.")] public float BONK_POP_SCALE = 0.5f;
-        [Tooltip("Target scale punch amplitude on hit (0 = none).")] public float TARGET_POP_SCALE = 0.16f;
-        [Tooltip("Target scale punch duration (seconds).")] public float TARGET_POP_TIME = 0.22f;
+        [Tooltip("World-space pop lifetime (seconds).")] public float BONK_POP_DURATION = 0.82f;
+        [Tooltip("World-space pop base scale.")] public float BONK_POP_SCALE = 0.62f;
+        [Tooltip("Target scale punch amplitude on hit (0 = none).")] public float TARGET_POP_SCALE = 0.28f;
+        [Tooltip("Target scale punch duration (seconds).")] public float TARGET_POP_TIME = 0.34f;
 
         [Header("Infection Weakness")]
-        [Tooltip("Weakness grows 0..1 at this rate while infected (per second).")] public float WEAKNESS_RATE_PER_SECOND = 0.05f;
+        [Tooltip("Weakness grows 0..1 at this rate while infected (per second).")] public float WEAKNESS_RATE_PER_SECOND = 0.042f;
         [Tooltip("Multiplier applied to movement speeds at full weakness (1 = none).")] public float MIN_SPEED_MULTIPLIER = 0.45f;
         [Tooltip("Multiplier applied to jump height at full weakness (1 = none).")] public float MIN_JUMP_MULTIPLIER = 0.55f;
-        [Tooltip("Seconds between an idle/cough event while infected and weak.")] public float COUGH_INTERVAL = 6f;
+        [Tooltip("Seconds between an idle/cough event while infected and weak.")] public float COUGH_INTERVAL = 7.5f;
         [Tooltip("Weakness level (0..1) above which coughing starts.")] public float WEAK_COUGH_THRESHOLD = 0.35f;
         [Tooltip("Volume of the procedural cough sound.")] public float COUGH_VOLUME = 0.85f;
-        [Tooltip("Head-bob amplitude at full weakness (m).")] public float WEAK_BOB_AMOUNT = 0.08f;
+        [Tooltip("Head-bob amplitude at full weakness (m).")] public float WEAK_BOB_AMOUNT = 0.06f;
         [Tooltip("Weary bob speed at full weakness (rad/s).")] public float WEAK_BOB_SPEED = 2.2f;
-        [Tooltip("Camera roll sway amplitude at full weakness (degrees).")] public float WEAK_SWAY_ROLL = 3.2f;
-        [Tooltip("Camera lateral sway amplitude at full weakness (m).")] public float WEAK_SWAY_POS = 0.035f;
-        [Tooltip("Weakness per second gained from pre-infection InfectionRisk (0..1 normalized). Set 0 to only weaken once Infected.")] public float RISK_WEAKNESS_RATE = 0.5f;
+        [Tooltip("Camera roll sway amplitude at full weakness (degrees).")] public float WEAK_SWAY_ROLL = 2.6f;
+        [Tooltip("Camera lateral sway amplitude at full weakness (m).")] public float WEAK_SWAY_POS = 0.028f;
+        [Tooltip("Weakness per second gained from pre-infection InfectionRisk (0..1 normalized). Set 0 to only weaken once Infected.")] public float RISK_WEAKNESS_RATE = 0.42f;
 
         [Header("Zombie-Ghost")]
         [Tooltip("Gravity multiplier applied while a ghost (lower = floatier).")] public float GHOST_GRAVITY_MULTIPLIER = 0.25f;
@@ -109,6 +109,8 @@ namespace Infected
         private AudioSource sfxSource;
         private AudioSource ghostSource;
         private AudioClip[] bonkClips = new AudioClip[0];
+        // Imported comedic variants per prop kind (bat, chicken, hammer); shared Resources assets, never destroyed.
+        private AudioClip[][] bonkVariants = new AudioClip[0][];
         // Tracks which bonk slots/cough are procedural fallbacks we own and must destroy (imported WAVs are shared).
         private bool[] bonkClipsOwned = new bool[0];
         private AudioClip coughClip;
@@ -128,10 +130,20 @@ namespace Infected
         private int propIndex;
         private GameObject prop;
         private readonly List<Material> propMaterials = new List<Material>();
-        private float swingTimer;
         private float bonkCooldownTimer;
         private Quaternion propRestRotation;
         private Vector3 propRestPosition;
+
+        // Swing timeline + feel state.
+        private const float SwingWindup = 0.075f;
+        private const float SwingStrike = 0.085f;
+        private const float SwingTotal = 0.30f;
+        private bool swinging;
+        private bool swingHitDone;
+        private float swingElapsed;
+        private float idlePhase;
+        private float hitKick;
+        private bool emptyHanded;
 
         private float weakness;
         private float coughTimer;
@@ -327,21 +339,176 @@ namespace Infected
             propMaterials.Clear();
             if (camTransform == null) return;
 
-            prop = new GameObject(PROP_NAMES.Length > 0 ? PROP_NAMES[Mathf.Clamp(index, 0, PROP_NAMES.Length - 1)] : "Prop");
+            int kind = PROP_NAMES.Length > 0 ? index % 4 : -1;
+            emptyHanded = false;
+            string propName = PROP_NAMES.Length > 0 ? PROP_NAMES[Mathf.Clamp(index, 0, PROP_NAMES.Length - 1)] : "Hands";
+            bool isNone = string.IsNullOrEmpty(propName) || string.Equals(propName, "None", System.StringComparison.OrdinalIgnoreCase) || string.Equals(propName, "Hands", System.StringComparison.OrdinalIgnoreCase);
+            prop = new GameObject(isNone ? "Hands" : propName);
             prop.transform.SetParent(camTransform, false);
-            propRestPosition = new Vector3(0.22f, PROP_DOWN, PROP_FORWARD);
-            prop.transform.localPosition = propRestPosition;
-            propRestRotation = Quaternion.Euler(-8f, 0f, -12f);
-            prop.transform.localRotation = propRestRotation;
 
-            int kind = PROP_NAMES.Length > 0 ? index % 4 : 0;
+            // Per-item viewmodel rest pose (camera-local). Tuned so each prop reads clearly in the lower-right
+            // without touching the near plane; the textbook is centred for a two-handed read.
             switch (kind)
             {
+                case 1: propRestPosition = new Vector3(0.235f, -0.205f, 0.41f); propRestRotation = Quaternion.Euler(-4f, 18f, 8f); break;
+                case 2: propRestPosition = new Vector3(0.250f, -0.215f, 0.42f); propRestRotation = Quaternion.Euler(-8f, -16f, -14f); break;
+                case 3: propRestPosition = new Vector3(0.120f, -0.205f, 0.44f); propRestRotation = Quaternion.Euler(-12f, 14f, -8f); break;
+                default: propRestPosition = new Vector3(0.255f, -0.235f, 0.43f); propRestRotation = Quaternion.Euler(-6f, -14f, -24f); break;
+            }
+            if (isNone)
+            {
+                emptyHanded = true;
+                kind = -1;
+                propRestPosition = new Vector3(0f, -0.19f, 0.42f);
+                propRestRotation = Quaternion.Euler(-4f, 0f, 0f);
+            }
+            prop.transform.localPosition = propRestPosition;
+            prop.transform.localRotation = propRestRotation;
+
+            switch (kind)
+            {
+                case 0: BuildBaseballBat(); break;
                 case 1: BuildRubberChicken(); break;
                 case 2: BuildFoamHammer(); break;
                 case 3: BuildTextbook(); break;
-                default: BuildBaseballBat(); break;
+                default: kind = -1; break;
             }
+
+            BuildHands(kind);
+            swinging = false;
+            swingElapsed = 0f;
+            swingHitDone = false;
+            idlePhase = 0f;
+        }
+
+        private Material CreateViewMaterial(Color color, float metallic = 0f, float smoothness = 0.3f)
+        {
+            Material mat = new Material(Shader.Find("Standard"));
+            mat.color = color;
+            mat.SetFloat("_Metallic", metallic);
+            mat.SetFloat("_Glossiness", smoothness);
+            propMaterials.Add(mat);
+            return mat;
+        }
+
+        private Transform AddHandPrimitive(Transform parent, PrimitiveType type, Vector3 localPos, Quaternion localRot, Vector3 localScale, Material mat)
+        {
+            GameObject part = GameObject.CreatePrimitive(type);
+            Collider col = part.GetComponent<Collider>();
+            if (col != null) col.enabled = false; // viewmodel only; the raycast does the bonk
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = localPos;
+            part.transform.localRotation = localRot;
+            part.transform.localScale = localScale;
+            MeshRenderer mr = part.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+            return part.transform;
+        }
+
+        /// <summary>
+        /// Builds stylized low-poly first-person hands as children of the prop root: a holding right hand and
+        /// a supporting left hand placed at each item's grip points, both with school-blazer sleeves. Empty
+        /// hands (kind &lt; 0) get a lower-left / lower-right idle pair that breathes through UpdateProp sway.
+        /// </summary>
+        private void BuildHands(int kind)
+        {
+            if (prop == null) return;
+            GameObject hands = new GameObject("FP_Hands");
+            hands.transform.SetParent(prop.transform, false);
+
+            Material skin = CreateViewMaterial(new Color(0.87f, 0.66f, 0.52f), 0f, 0.32f);
+            Material sleeve = CreateViewMaterial(new Color(0.11f, 0.16f, 0.29f), 0f, 0.25f);
+            Material cuff = CreateViewMaterial(new Color(0.86f, 0.86f, 0.82f), 0f, 0.3f);
+            Material nail = CreateViewMaterial(new Color(0.93f, 0.80f, 0.70f), 0f, 0.45f);
+
+            Vector3 rightGrip;
+            Vector3 leftGrip;
+            Vector3 rightDir;
+            Vector3 leftDir;
+            bool rightWrap;
+            bool leftWrap;
+            switch (kind)
+            {
+                case 0: // BaseballBat: two-handed grip at the knob / lower handle (+Y length).
+                    rightGrip = new Vector3(0.005f, -0.135f, 0.015f);
+                    leftGrip = new Vector3(0f, -0.245f, 0.015f);
+                    rightDir = new Vector3(0.20f, -0.30f, -0.55f);
+                    leftDir = new Vector3(-0.20f, -0.34f, -0.50f);
+                    rightWrap = true; leftWrap = true;
+                    break;
+                case 1: // RubberChicken: right on the body, left cradling the belly, beak forward (+Z).
+                    rightGrip = new Vector3(0.045f, -0.030f, -0.005f);
+                    leftGrip = new Vector3(-0.050f, -0.075f, 0.005f);
+                    rightDir = new Vector3(0.20f, -0.32f, -0.52f);
+                    leftDir = new Vector3(-0.18f, -0.34f, -0.50f);
+                    rightWrap = true; leftWrap = true;
+                    break;
+                case 2: // FoamHammer: two hands stacked on the handle, head along local X.
+                    rightGrip = new Vector3(0f, -0.085f, 0f);
+                    leftGrip = new Vector3(0f, -0.165f, 0.005f);
+                    rightDir = new Vector3(0.20f, -0.30f, -0.55f);
+                    leftDir = new Vector3(-0.18f, -0.34f, -0.50f);
+                    rightWrap = true; leftWrap = true;
+                    break;
+                case 3: // Textbook: both hands on the lower side edges, fingers over the cover.
+                    rightGrip = new Vector3(0.125f, -0.105f, 0.015f);
+                    leftGrip = new Vector3(-0.125f, -0.105f, 0.015f);
+                    rightDir = new Vector3(0.16f, -0.30f, -0.52f);
+                    leftDir = new Vector3(-0.16f, -0.30f, -0.52f);
+                    rightWrap = false; leftWrap = false;
+                    break;
+                default: // Empty-handed idle pair.
+                    rightGrip = new Vector3(0.165f, -0.105f, 0f);
+                    leftGrip = new Vector3(-0.165f, -0.105f, 0f);
+                    rightDir = new Vector3(0.18f, -0.34f, -0.52f);
+                    leftDir = new Vector3(-0.18f, -0.34f, -0.52f);
+                    rightWrap = false; leftWrap = false;
+                    break;
+            }
+
+            BuildHand(hands.transform, true, rightGrip, rightDir, rightWrap, skin, sleeve, cuff, nail);
+            BuildHand(hands.transform, false, leftGrip, leftDir, leftWrap, skin, sleeve, cuff, nail);
+        }
+
+        private void BuildHand(Transform parent, bool right, Vector3 grip, Vector3 forearmDir, bool wrap,
+            Material skin, Material sleeve, Material cuff, Material nail)
+        {
+            Transform hand = new GameObject(right ? "RightHand" : "LeftHand").transform;
+            hand.SetParent(parent, false);
+            hand.localPosition = grip;
+            float side = right ? 1f : -1f;
+
+            // Palm.
+            AddHandPrimitive(hand, PrimitiveType.Sphere, Vector3.zero, Quaternion.Euler(0f, 0f, side * -12f), new Vector3(0.082f, 0.098f, 0.078f), skin);
+
+            // Four fingers wrapping (grip) or pressing flat (support / textbook / empty).
+            for (int i = 0; i < 4; i++)
+            {
+                float fy = 0.034f - i * 0.023f;
+                Vector3 fpos = wrap
+                    ? new Vector3(side * -0.012f, fy, 0.038f)
+                    : new Vector3(side * 0.018f, fy, 0.034f);
+                Quaternion frot = wrap
+                    ? Quaternion.Euler(18f, side * -18f, side * 8f)
+                    : Quaternion.Euler(-10f, 0f, side * -6f);
+                AddHandPrimitive(hand, PrimitiveType.Cube, fpos, frot, new Vector3(0.020f, 0.020f, 0.060f), skin);
+                AddHandPrimitive(hand, PrimitiveType.Sphere, fpos + new Vector3(0f, 0f, 0.028f), Quaternion.identity, new Vector3(0.020f, 0.020f, 0.022f), nail);
+            }
+
+            // Thumb along the top/side of the grip.
+            AddHandPrimitive(hand, PrimitiveType.Cube, new Vector3(side * 0.038f, 0.022f, 0.012f), Quaternion.Euler(20f, side * 32f, side * 20f), new Vector3(0.022f, 0.056f, 0.024f), skin);
+
+            // Forearm skin -> cuff -> blazer sleeve, running away from the camera toward the elbow.
+            Vector3 dir = forearmDir.sqrMagnitude > 0.001f ? forearmDir.normalized : new Vector3(side * 0.3f, -0.6f, -0.7f).normalized;
+            Quaternion armRot = Quaternion.FromToRotation(Vector3.up, dir);
+            AddHandPrimitive(hand, PrimitiveType.Cylinder, dir * 0.065f, armRot, new Vector3(0.058f, 0.075f, 0.058f), skin);
+            AddHandPrimitive(hand, PrimitiveType.Cylinder, dir * 0.105f, armRot, new Vector3(0.070f, 0.022f, 0.070f), cuff);
+            AddHandPrimitive(hand, PrimitiveType.Cylinder, dir * 0.225f, armRot, new Vector3(0.094f, 0.155f, 0.094f), sleeve);
         }
 
         private Transform AddPart(PrimitiveType type, Vector3 localPos, Vector3 localEuler, Vector3 localScale, Color color)
@@ -397,8 +564,8 @@ namespace Infected
 
         private void BuildBaseballBat()
         {
-            // Imported SM_BaseballBat: 0.87 m along +Y from the grip-base pivot; scale 0.55 -> 0.48 m held prop.
-            if (TryBuildImportedProp("SM_BaseballBat", new Vector3(0f, -0.27f, 0f), new Vector3(0f, 0f, -4f), 0.55f)) return;
+            // Imported SM_BaseballBat: 0.87 m along +Y from the grip-base pivot; scale 0.58 -> 0.50 m held prop.
+            if (TryBuildImportedProp("SM_BaseballBat", new Vector3(0f, -0.27f, 0f), new Vector3(0f, 0f, -4f), 0.58f)) return;
 
             Color wood = new Color(0.82f, 0.62f, 0.34f);
             Color grip = new Color(0.28f, 0.16f, 0.09f);
@@ -409,8 +576,8 @@ namespace Infected
 
         private void BuildRubberChicken()
         {
-            // Imported SM_RubberChicken: 0.50 m tall, beak facing +Z forward, feet at the pivot; scale 0.55.
-            if (TryBuildImportedProp("SM_RubberChicken", new Vector3(0f, -0.10f, 0f), Vector3.zero, 0.55f)) return;
+            // Imported SM_RubberChicken: 0.50 m tall, beak facing +Z forward, feet at the pivot; scale 0.52.
+            if (TryBuildImportedProp("SM_RubberChicken", new Vector3(0f, -0.10f, 0f), Vector3.zero, 0.52f)) return;
 
             Color yellow = new Color(0.98f, 0.86f, 0.12f);
             Color beak = new Color(1f, 0.48f, 0.08f);
@@ -439,12 +606,14 @@ namespace Infected
 
         private void BuildTextbook()
         {
+            // Retuned for the two-handed hold at camera-local (0.12, -0.205, 0.44): compact 0.245 x 0.305 m book.
             Color cover = new Color(0.16f, 0.36f, 0.68f);
             Color pages = new Color(0.93f, 0.90f, 0.80f);
-            AddPart(PrimitiveType.Cube, new Vector3(0f, 0.02f, 0f), Vector3.zero, new Vector3(0.30f, 0.38f, 0.05f), pages);
-            AddPart(PrimitiveType.Cube, new Vector3(0f, 0.02f, 0.022f), Vector3.zero, new Vector3(0.32f, 0.40f, 0.018f), cover);
-            AddPart(PrimitiveType.Cube, new Vector3(-0.155f, 0.02f, 0f), Vector3.zero, new Vector3(0.025f, 0.405f, 0.09f), cover);
-            AddPart(PrimitiveType.Cube, new Vector3(0f, 0.08f, -0.022f), Vector3.zero, new Vector3(0.32f, 0.16f, 0.012f), new Color(0.85f, 0.3f, 0.2f));
+            AddPart(PrimitiveType.Cube, new Vector3(0f, 0f, 0f), Vector3.zero, new Vector3(0.230f, 0.290f, 0.045f), pages);
+            AddPart(PrimitiveType.Cube, new Vector3(0f, 0f, 0.018f), Vector3.zero, new Vector3(0.245f, 0.305f, 0.016f), cover);
+            AddPart(PrimitiveType.Cube, new Vector3(0f, 0f, -0.018f), Vector3.zero, new Vector3(0.245f, 0.305f, 0.016f), cover);
+            AddPart(PrimitiveType.Cube, new Vector3(-0.122f, 0f, 0f), Vector3.zero, new Vector3(0.022f, 0.310f, 0.070f), cover);
+            AddPart(PrimitiveType.Cube, new Vector3(0f, 0.075f, -0.028f), Vector3.zero, new Vector3(0.245f, 0.115f, 0.010f), new Color(0.85f, 0.3f, 0.2f));
         }
 
         private void BuildGhostMaterial()
@@ -641,7 +810,7 @@ namespace Infected
                 if (playerState != null)
                 {
                     if (playerState.Role == PlayerRole.Infected) target = 1f;
-                    else if (playerState.Role == PlayerRole.Healthy) target = Mathf.Clamp01(playerState.InfectionNormalized) * Mathf.Clamp01(RISK_WEAKNESS_RATE);
+                    else if (playerState.Role == PlayerRole.Healthy) target = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(playerState.InfectionNormalized)) * Mathf.Clamp01(RISK_WEAKNESS_RATE);
                 }
                 float rate = (target > weakness ? WEAKNESS_RATE_PER_SECOND : WEAKNESS_RATE_PER_SECOND * 4f) * dt;
                 weakness = Mathf.MoveTowards(weakness, target, rate);
@@ -710,6 +879,11 @@ namespace Infected
             // Hit shake (unscaled so it stays visible through hitstop).
             Vector3 shakePos = Vector3.zero;
             Vector3 shakeRot = Vector3.zero;
+            if (hitKick > 0f)
+            {
+                hitKick = Mathf.Lerp(hitKick, 0f, 1f - Mathf.Exp(-14f * udt));
+                if (hitKick < 0.005f) hitKick = 0f;
+            }
             if (shakeTimer > 0f)
             {
                 shakeTimer -= udt;
@@ -719,6 +893,15 @@ namespace Infected
                 float sy = Mathf.PerlinNoise(t, 71.3f) * 2f - 1f;
                 shakeRot = new Vector3(sy * shakeStrength * k, sx * shakeStrength * k, sx * shakeStrength * 0.6f * k);
                 shakePos = new Vector3(sx * SCREEN_SHAKE_POS * k, sy * SCREEN_SHAKE_POS * k, 0f);
+            }
+            // Directional punch-back kick on top of the noise shake (brief upward jolt + recoil).
+            if (hitKick > 0f)
+            {
+                float kk = hitKick * hitKick;
+                shakeRot.x -= 5.5f * kk;
+                shakeRot.z += 2.4f * kk * Mathf.Sin(Time.unscaledTime * 42f);
+                shakePos.z -= 0.035f * kk;
+                shakePos.y += 0.02f * kk;
             }
 
             // FOV kick settles back to base.
@@ -842,30 +1025,92 @@ namespace Infected
         private void UpdateProp()
         {
             if (prop == null || camTransform == null) return;
+            float dt = Time.deltaTime;
 
-            // Comedic swing: on LMB press start a short procedural arc.
-            if ((Input.GetMouseButtonDown(0) || (!attachedMode && Input.GetKeyDown(KeyCode.F))) && bonkCooldownTimer <= 0f && CanUseItems())
+            // Swing input: starts the wind-up; the hit fires on the follow-through (snappy, readable arc).
+            if (!swinging && bonkCooldownTimer <= 0f && CanUseItems()
+                && (Input.GetMouseButtonDown(0) || (!attachedMode && Input.GetKeyDown(KeyCode.F))))
             {
-                swingTimer = 0.16f;
+                swinging = true;
+                swingElapsed = 0f;
+                swingHitDone = false;
                 bonkCooldownTimer = BONK_COOLDOWN;
-                TryBonk();
             }
-            if (bonkCooldownTimer > 0f) bonkCooldownTimer -= Time.deltaTime;
+            if (bonkCooldownTimer > 0f) bonkCooldownTimer -= dt;
 
-            if (swingTimer > 0f)
+            // Idle breathing + movement/look sway (also the empty-handed idle animation).
+            idlePhase += dt;
+            Vector3 localVel = Vector3.zero;
+            if (attachedMode)
             {
-                swingTimer -= Time.deltaTime;
-                float t = 1f - Mathf.Clamp01(swingTimer / 0.16f);
-                // Snap forward then settle back to rest.
-                Quaternion swingRot = Quaternion.Euler(-75f + 75f * t, 0f, 20f * (1f - t));
-                prop.transform.localRotation = Quaternion.Slerp(propRestRotation, swingRot, Mathf.Clamp01(t * 3f));
-                prop.transform.localPosition = propRestPosition + new Vector3(0f, 0f, 0.08f * Mathf.Sin(t * Mathf.PI));
+                Vector3 worldVel = controller != null ? controller.velocity : Vector3.zero;
+                localVel = camTransform.InverseTransformDirection(worldVel);
             }
             else
             {
-                prop.transform.localRotation = Quaternion.Slerp(prop.transform.localRotation, propRestRotation, 10f * Time.deltaTime);
-                prop.transform.localPosition = Vector3.Lerp(prop.transform.localPosition, propRestPosition, 10f * Time.deltaTime);
+                localVel = camTransform.InverseTransformDirection(planarVelocity);
             }
+            float speedK = Mathf.Clamp01(new Vector2(localVel.x, localVel.z).magnitude / 5f);
+            Vector3 idlePos = new Vector3(
+                Mathf.Sin(idlePhase * 1.25f) * 0.005f - localVel.x * 0.0035f,
+                Mathf.Sin(idlePhase * 2.05f) * 0.0045f - Mathf.Abs(Mathf.Sin(idlePhase * 5.2f)) * 0.006f * speedK - localVel.y * 0.0015f,
+                0f);
+            Quaternion idleRot = Quaternion.Euler(
+                Mathf.Sin(idlePhase * 1.7f) * 0.9f + Mathf.Sin(idlePhase * 5.2f) * 1.4f * speedK,
+                Mathf.Sin(idlePhase * 1.1f) * 1.2f,
+                -localVel.x * 0.85f + Mathf.Sin(idlePhase * 1.3f) * 0.9f);
+
+            Vector3 swingPos = Vector3.zero;
+            Quaternion swingRot = Quaternion.identity;
+            if (swinging)
+            {
+                swingElapsed += dt;
+                if (!swingHitDone && swingElapsed >= SwingWindup)
+                {
+                    swingHitDone = true;
+                    TryBonk();
+                }
+
+                float wind = Mathf.Clamp01(swingElapsed / SwingWindup);
+                float strikeT = Mathf.Clamp01((swingElapsed - SwingWindup) / SwingStrike);
+                float recoverT = Mathf.Clamp01((swingElapsed - SwingWindup - SwingStrike) / Mathf.Max(0.01f, SwingTotal - SwingWindup - SwingStrike));
+
+                // Pose A (wind-up): pulled back and up-right.
+                Vector3 windPos = new Vector3(0.01f, 0.030f, -0.075f);
+                Quaternion windRot = Quaternion.Euler(34f, -18f, 12f);
+                // Pose B (follow-through peak): snapped down-left across the screen with a forward lunge.
+                Vector3 hitPos = new Vector3(-0.045f, -0.050f, 0.175f);
+                Quaternion hitRot = Quaternion.Euler(-96f, 26f, -30f);
+
+                if (swingElapsed < SwingWindup)
+                {
+                    float e = 1f - (1f - wind) * (1f - wind);
+                    swingPos = Vector3.Lerp(Vector3.zero, windPos, e);
+                    swingRot = Quaternion.Slerp(Quaternion.identity, windRot, e);
+                }
+                else if (strikeT < 1f)
+                {
+                    float e = 1f - Mathf.Pow(1f - strikeT, 3f);
+                    swingPos = Vector3.Lerp(windPos, hitPos, e);
+                    swingRot = Quaternion.Slerp(windRot, hitRot, e);
+                }
+                else
+                {
+                    float e = Mathf.SmoothStep(0f, 1f, recoverT);
+                    swingPos = Vector3.Lerp(hitPos, Vector3.zero, e);
+                    swingRot = Quaternion.Slerp(hitRot, Quaternion.identity, e);
+                }
+
+                if (swingElapsed >= SwingTotal)
+                {
+                    swinging = false;
+                    swingElapsed = 0f;
+                    swingHitDone = false;
+                }
+            }
+
+            prop.transform.localPosition = propRestPosition + idlePos + swingPos;
+            prop.transform.localRotation = propRestRotation * idleRot * swingRot;
         }
 
         // ------------------------------------------------------------------ Bonk
@@ -873,7 +1118,7 @@ namespace Infected
 
         private void TryBonk()
         {
-            if (camTransform == null) return;
+            if (camTransform == null || emptyHanded) return;
 
             Ray ray = new Ray(camTransform.position, camTransform.forward);
             RaycastHit hit;
@@ -887,11 +1132,12 @@ namespace Infected
             }
         }
 
-        /// <summary>Hit confirmation: hitstop, screen shake, FOV kick, world pop and target scale punch. Zero damage.</summary>
+        /// <summary>Hit confirmation: hitstop, directional camera kick + shake, FOV kick, comic burst/text pop and target squash punch. Zero damage.</summary>
         private void OnBonkImpact(RaycastHit hit, int kind)
         {
             StartHitstop();
             StartShake(SCREEN_SHAKE_STRENGTH, SCREEN_SHAKE_DURATION);
+            hitKick = 1f;
             fovKick = Mathf.Max(fovKick, FOV_KICK);
 
             string popText = BONK_POP_TEXTS.Length > 0 ? BONK_POP_TEXTS[kind % BONK_POP_TEXTS.Length] : "BONK!";
@@ -899,6 +1145,7 @@ namespace Infected
             Vector3 popPos = hit.point + Vector3.up * 0.12f;
             if (camTransform != null) popPos += (camTransform.position - hit.point).normalized * 0.05f;
             SpawnPopup(popPos, popText, popColor);
+            SpawnBurst(popPos, popColor, kind);
 
             Collider col = hit.collider;
             if (col != null && col.transform.root != transform.root && TARGET_POP_SCALE > 0f)
@@ -907,6 +1154,15 @@ namespace Infected
                 if (pop == null) pop = col.gameObject.AddComponent<TargetPop>();
                 pop.Punch(TARGET_POP_SCALE, TARGET_POP_TIME);
             }
+        }
+
+        /// <summary>Comic radial burst of little colored spikes at the impact point (world space, unscaled time).</summary>
+        private void SpawnBurst(Vector3 position, Color color, int kind)
+        {
+            GameObject go = new GameObject("BonkBurst");
+            go.transform.position = position;
+            BonkBurst burst = go.AddComponent<BonkBurst>();
+            burst.Init(camTransform, color, kind == 1 ? 0.22f : (kind == 2 ? 0.34f : 0.28f), kind == 1 ? 9 : 7);
         }
 
         private void StartHitstop()
@@ -990,8 +1246,9 @@ namespace Infected
             Rigidbody rb = target != null ? target.attachedRigidbody : null;
             if (rb != null)
             {
-                rb.AddForceAtPosition(dir * BONK_KNOCKBACK + Vector3.up * (BONK_KNOCKBACK * 0.6f), point, ForceMode.Impulse);
-                // Silly spin.
+                rb.AddForceAtPosition(dir * BONK_KNOCKBACK + Vector3.up * (BONK_KNOCKBACK * 0.72f), point, ForceMode.Impulse);
+                // Silly tumble: torque spin so the rigidbody ragdolls cartoonishly.
+                rb.AddTorque(Random.insideUnitSphere * (BONK_SPIN * 0.35f), ForceMode.Impulse);
                 if (rb.GetComponent<BonkSpin>() == null)
                 {
                     var spin = rb.gameObject.AddComponent<BonkSpin>();
@@ -1001,12 +1258,13 @@ namespace Infected
             }
             else if (target != null)
             {
-                // No rigidbody (e.g. CharacterController bots): bouncy nudge script + spin.
+                // No rigidbody (e.g. CharacterController bots): bouncy slide + squash + wobble spin.
                 var spin = target.GetComponent<BonkSpin>();
                 if (spin == null)
                 {
                     spin = target.gameObject.AddComponent<BonkSpin>();
-                    spin.angularVelocity = Vector3.up * BONK_SPIN;
+                    float spinDir = Random.value < 0.5f ? -1f : 1f;
+                    spin.angularVelocity = new Vector3(Random.Range(-130f, 130f), BONK_SPIN * spinDir, Random.Range(-90f, 90f));
                     spin.spinDuration = BONK_SPIN_TIME;
                 }
                 BonkNudge nudge = target.GetComponent<BonkNudge>();
@@ -1034,6 +1292,27 @@ namespace Infected
             bonkClips[2] = LoadImportedOrSynthesize("SFX_Boing", "Classmate_BoingHammer", 0.40f, 2, out bonkClipsOwned[2]);
             bonkClips[3] = MakeBonkClip("Classmate_WhackBook", 0.16f, 3);
             bonkClipsOwned[3] = true;
+
+            // Extra comedy: each prop rolls between its base clip and 3 imported variant clips on a hit.
+            string[][] variantNames =
+            {
+                new[] { "SFX_BonkWoody", "SFX_BonkHollow", "SFX_BonkDeep" },
+                new[] { "SFX_SqueakShort", "SFX_SqueakHigh", "SFX_SqueakPanic" },
+                new[] { "SFX_BoingLong", "SFX_BoingThump", "SFX_BoingWobble" },
+                new string[0]
+            };
+            bonkVariants = new AudioClip[4][];
+            for (int i = 0; i < bonkVariants.Length; i++)
+            {
+                string[] names = variantNames[i];
+                List<AudioClip> loaded = new List<AudioClip>(names.Length);
+                for (int j = 0; j < names.Length; j++)
+                {
+                    AudioClip variant = AudioAssetLibrary.LoadClip(names[j]);
+                    if (variant != null) loaded.Add(variant);
+                }
+                bonkVariants[i] = loaded.ToArray();
+            }
 
             AudioClip importedCough = AudioAssetLibrary.LoadClip("SFX_Cough");
             if (importedCough != null)
@@ -1188,14 +1467,39 @@ namespace Infected
             ghostSource.volume = Mathf.MoveTowards(ghostSource.volume, target, GHOST_HUM_FADE * Time.unscaledDeltaTime);
         }
 
-        /// <summary>Procedural comedic synth via AudioClip.Create — no external files.</summary>
+        /// <summary>Comedic bonk one-shot with per-prop base pitch + wider randomized jitter so rapid swings stay funny.</summary>
         private void PlayBonkSound(int kind)
         {
             if (sfxSource == null || bonkClips.Length == 0) return;
-            AudioClip clip = bonkClips[Mathf.Clamp(kind, 0, bonkClips.Length - 1)];
+            int slot = Mathf.Clamp(kind, 0, bonkClips.Length - 1);
+            AudioClip clip = bonkClips[slot];
+            AudioClip[] variants = slot < bonkVariants.Length ? bonkVariants[slot] : null;
+            int variantCount = variants != null ? variants.Length : 0;
+            if (variantCount > 0)
+            {
+                // Uniform roll across the base clip plus all loaded variants so the base still gets airtime.
+                int pick = UnityEngine.Random.Range(0, variantCount + 1);
+                if (pick > 0)
+                {
+                    AudioClip variant = variants[pick - 1];
+                    if (variant != null) clip = variant;
+                }
+            }
             if (clip == null) return;
-            sfxSource.pitch = 1f + UnityEngine.Random.Range(-BONK_PITCH_JITTER, BONK_PITCH_JITTER);
-            sfxSource.PlayOneShot(clip, BONK_VOLUME);
+
+            // Bat: slightly deep; chicken: higher squeak; hammer: low springy; textbook: neutral whack.
+            float basePitch;
+            switch (slot)
+            {
+                case 0: basePitch = 0.94f; break;
+                case 1: basePitch = 1.12f; break;
+                case 2: basePitch = 0.90f; break;
+                default: basePitch = 1.02f; break;
+            }
+            float jitter = Mathf.Max(0f, BONK_PITCH_JITTER);
+            sfxSource.pitch = Mathf.Clamp(basePitch + UnityEngine.Random.Range(-jitter, jitter), 0.55f, 1.85f);
+            float volume = Mathf.Clamp01(BONK_VOLUME) * UnityEngine.Random.Range(0.94f, 1.0f);
+            sfxSource.PlayOneShot(clip, volume);
         }
 
         private void OnGUI()
@@ -1290,22 +1594,29 @@ namespace Infected
     }
 
     /// <summary>
-    /// Bouncy nudge for targets without a Rigidbody (e.g. CharacterController bots): a short hop
-    /// arc + springy squash on the transform, purely visual, zero damage.
+    /// Cartoon nudge for targets without a Rigidbody (e.g. CharacterController bots): knockback slide with
+    /// two damped hops plus a springy wobble tilt, purely visual, zero damage. Restores pose when done.
     /// </summary>
     public class BonkNudge : MonoBehaviour
     {
         private Vector3 dir = Vector3.forward;
         private float impulse = 5f;
         private float elapsed;
-        private float duration = 0.28f;
+        private float duration = 0.42f;
         private Vector3 basePosition;
+        private Quaternion baseRotation = Quaternion.identity;
         private bool active;
+        private bool rotationCaptured;
 
-        /// <summary>Starts a short bouncy hop away from <paramref name="pushDir"/> scaled by impulse.</summary>
+        /// <summary>Starts a bouncy knockback slide away from <paramref name="pushDir"/> scaled by impulse.</summary>
         public void Bounce(Vector3 pushDir, float strength)
         {
-            basePosition = transform.position;
+            if (!active)
+            {
+                basePosition = transform.position;
+                baseRotation = transform.rotation;
+                rotationCaptured = true;
+            }
             dir = pushDir.sqrMagnitude > 0.01f ? pushDir.normalized : Vector3.forward;
             impulse = Mathf.Max(0f, strength);
             elapsed = 0f;
@@ -1317,14 +1628,26 @@ namespace Infected
             if (!active) return;
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
-            // Fast out, settle back: eased displacement along dir + a little vertical hop.
-            float ease = 1f - (1f - t) * (1f - t);
-            float settle = Mathf.Sin(t * Mathf.PI);
-            Vector3 delta = dir * (impulse * 0.06f * ease) + Vector3.up * (impulse * 0.035f * settle);
+            // Fast knockback slide with ease-out.
+            float ease = 1f - Mathf.Pow(1f - t, 3f);
+            // Two decaying hops: big first bounce, smaller second bounce.
+            float hop = Mathf.Abs(Mathf.Sin(t * Mathf.PI * 2f)) * (1f - t * 0.55f);
+            Vector3 delta = dir * (impulse * 0.105f * ease) + Vector3.up * (impulse * 0.075f * hop);
             transform.position = basePosition + delta;
+
+            // Comical springy wobble: pitch/roll around the knockback direction, damping to zero.
+            if (rotationCaptured)
+            {
+                float wobble = Mathf.Sin(t * Mathf.PI * 3f) * (1f - t) * (1f - t) * 16f;
+                Vector3 axis = Vector3.Cross(Vector3.up, dir);
+                if (axis.sqrMagnitude < 0.001f) axis = Vector3.right;
+                transform.rotation = baseRotation * Quaternion.AngleAxis(wobble, axis.normalized);
+            }
+
             if (t >= 1f)
             {
                 transform.position = basePosition;
+                if (rotationCaptured) transform.rotation = baseRotation;
                 active = false;
                 Destroy(this);
             }
@@ -1332,7 +1655,11 @@ namespace Infected
 
         private void OnDisable()
         {
-            if (active) transform.position = basePosition;
+            if (active)
+            {
+                transform.position = basePosition;
+                if (rotationCaptured) transform.rotation = baseRotation;
+            }
             active = false;
         }
     }
@@ -1364,8 +1691,11 @@ namespace Infected
             if (!active) return;
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
-            float s = 1f + amplitude * Mathf.Sin(t * Mathf.PI) * (1f - t * 0.4f);
-            transform.localScale = baseScale * s;
+            // Squash-and-stretch: vertical stretch with horizontal pinch, then a smaller rebound.
+            float wave = Mathf.Sin(t * Mathf.PI) * Mathf.Cos(t * Mathf.PI * 2f) * (1f - t * 0.35f);
+            float stretchY = 1f + amplitude * 1.15f * wave;
+            float squashXZ = 1f - amplitude * 0.42f * wave;
+            transform.localScale = new Vector3(baseScale.x * squashXZ, baseScale.y * stretchY, baseScale.z * squashXZ);
             if (t >= 1f)
             {
                 transform.localScale = baseScale;
@@ -1417,11 +1747,12 @@ namespace Infected
             transform.position = basePosition + Vector3.up * (rise * riseCurve);
 
             float popIn = Mathf.Clamp01(t / 0.2f);
-            float popBack = 1f + 0.35f * Mathf.Sin(popIn * Mathf.PI);
+            float popBack = 1f + 0.55f * Mathf.Sin(popIn * Mathf.PI);
+            float wobble = 1f + 0.08f * Mathf.Sin(t * Mathf.PI * 3f) * (1f - t);
             float outScale = 1f - Mathf.Clamp01((t - 0.6f) / 0.4f);
-            transform.localScale = Vector3.one * (baseScale * popBack * outScale);
+            transform.localScale = new Vector3(baseScale * popBack * wobble * outScale, baseScale * popBack * outScale, baseScale * popBack * outScale);
 
-            if (cam != null) transform.rotation = cam.rotation;
+            if (cam != null) transform.rotation = cam.rotation * Quaternion.Euler(0f, 0f, Mathf.Sin(t * Mathf.PI * 2f) * 7f * (1f - t));
             if (textMesh != null)
             {
                 Color c = color;
@@ -1430,6 +1761,78 @@ namespace Infected
             }
 
             if (t >= 1f) Destroy(gameObject);
+        }
+    }
+
+    /// <summary>
+    /// Comic radial burst at a bonk impact: a ring of small emissive spikes that shoots outward,
+    /// thins, and vanishes in ~0.25 s (unscaled time so it pops through hitstop). Billboarded to camera.
+    /// </summary>
+    public class BonkBurst : MonoBehaviour
+    {
+        private Transform cam;
+        private Transform[] spikes;
+        private Vector3[] dirs;
+        private float duration = 0.26f;
+        private float elapsed;
+        private Material mat;
+
+        public void Init(Transform camTransform, Color color, float dur, int count)
+        {
+            cam = camTransform;
+            duration = Mathf.Max(0.05f, dur);
+            count = Mathf.Clamp(count, 5, 12);
+
+            Shader shader = Shader.Find("Standard");
+            mat = new Material(shader != null ? shader : Shader.Find("Sprites/Default"));
+            mat.color = color;
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", color * 1.6f);
+
+            spikes = new Transform[count];
+            dirs = new Vector3[count];
+            for (int i = 0; i < count; i++)
+            {
+                float ang = (i / (float)count) * Mathf.PI * 2f + Random.Range(-0.18f, 0.18f);
+                Vector3 dir = new Vector3(Mathf.Cos(ang), Mathf.Sin(ang), 0f);
+                dirs[i] = dir;
+
+                GameObject spike = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Collider col = spike.GetComponent<Collider>();
+                if (col != null) Destroy(col);
+                spike.transform.SetParent(transform, false);
+                spike.transform.localPosition = dir * 0.10f;
+                spike.transform.localScale = new Vector3(0.03f, 0.14f, 0.03f);
+                Renderer r = spike.GetComponent<Renderer>();
+                if (r != null)
+                {
+                    r.sharedMaterial = mat;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                }
+                spikes[i] = spike.transform;
+            }
+        }
+
+        private void Update()
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float outEase = 1f - Mathf.Pow(1f - t, 2.5f);
+            float thickness = Mathf.Max(0.001f, 1f - t);
+            for (int i = 0; i < spikes.Length; i++)
+            {
+                if (spikes[i] == null) continue;
+                spikes[i].localPosition = dirs[i] * (0.10f + outEase * (0.30f + 0.04f * i));
+                spikes[i].localScale = new Vector3(0.032f * thickness, 0.15f * (1f - t * 0.45f), 0.032f * thickness);
+            }
+            if (cam != null) transform.rotation = cam.rotation;
+            if (t >= 1f) Destroy(gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            if (mat != null) Destroy(mat);
         }
     }
 }
