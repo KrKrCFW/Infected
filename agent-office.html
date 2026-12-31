@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Office — Head Admin Dev Center</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#080b12;color:#e6ebf5;font-family:'Segoe UI',system-ui,-apple-system,sans-serif}
+body{min-height:100vh;background:radial-gradient(1100px 560px at 18% -10%, #17213a 0%, #080b12 62%)}
+#app{max-width:1500px;margin:0 auto;padding:14px 16px 22px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,#fbbf24,#f97316);box-shadow:0 6px 20px rgba(251,191,36,.3);image-rendering:pixelated}
+h1{margin:0;font-size:18px;letter-spacing:.16em}
+.brand p{margin:2px 0 0;font-size:12px;color:#7f8aa3}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{cursor:pointer;font:600 12.5px 'Segoe UI',system-ui,sans-serif;color:#e6ebf5;background:#182136;border:1px solid #2a3652;border-radius:8px;padding:8px 12px;transition:.15s}
+button:hover:not(:disabled){background:#1f2b46;border-color:#3b4c72}
+button:disabled{opacity:.45;cursor:default}
+.seg{display:flex;border:1px solid #2a3652;border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:8px 11px}
+.seg button.on{background:#2a3b5e;color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(345px,.92fr);gap:14px;align-items:start}
+.canvas-wrap{position:relative;border-radius:12px;overflow:hidden;border:1px solid #26314a;background:#0b0f18;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+canvas#office{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
+.hint{margin-top:8px;font-size:11.5px;color:#7f8aa3;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+kbd{font:700 10px 'Segoe UI',system-ui,sans-serif;color:#cbd5e9;background:#141c2e;border:1px solid #2a3652;border-bottom-width:2px;border-radius:5px;padding:1px 5px;margin-right:3px}
+#toasts{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none;max-width:66%}
+.toast{background:rgba(11,16,27,.94);border:1px solid #26314a;border-left:3px solid #5aa9ff;border-radius:7px;padding:7px 11px;font-size:12.5px;font-weight:600;color:#e6ebf5;animation:tin .22s ease;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.toast.out{opacity:0;transform:translateX(12px);transition:.3s}
+@keyframes tin{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,14,.74);backdrop-filter:blur(3px);z-index:5}
+#overlay.hidden{display:none}
+.ov-card{background:#111829;border:1px solid #2b3a5c;border-radius:14px;padding:24px 28px;text-align:center;max-width:92%;box-shadow:0 24px 70px rgba(0,0,0,.65)}
+.ov-emoji{font-size:42px}
+.ov-card h2{margin:6px 0 4px;font-size:21px;letter-spacing:.06em}
+.ov-stats{display:flex;gap:20px;justify-content:center;margin:16px 0 18px;flex-wrap:wrap}
+.ov-stats div{display:flex;flex-direction:column}
+.ov-stats b{font-size:21px;color:#fbbf24}
+.ov-stats span{font-size:10.5px;color:#7f8aa3;text-transform:uppercase;letter-spacing:.08em}
+.ov-card button{margin:0 4px;padding:10px 15px}
+button.ghost{background:transparent}
+.side{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 100px);overflow-y:auto;padding-right:2px}
+.side::-webkit-scrollbar{width:8px}
+.side::-webkit-scrollbar-thumb{background:#243050;border-radius:4px}
+.card{background:rgba(17,23,38,.92);border:1px solid #212b42;border-radius:12px;padding:13px 14px}
+.card-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;letter-spacing:.12em;color:#8b97b3;margin-bottom:10px}
+.muted{color:#7f8aa3;font-weight:500;letter-spacing:0;font-size:11.5px}
+.small{font-size:11px;margin-top:6px}
+.badge{font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:3px 9px;border-radius:99px;background:#1b2740;color:#5aa9ff;border:1px solid #27406b}
+.badge.proto{color:#5aa9ff;border-color:#27406b;background:#14213a}
+.badge.alpha{color:#57d98a;border-color:#245a3d;background:#0f2019}
+.badge.beta{color:#ffc857;border-color:#5c4a1e;background:#201b0f}
+.badge.polish{color:#ff9f5a;border-color:#5c3a1e;background:#20150f}
+.badge.ship{color:#ff7eb6;border-color:#5c2444;background:#200f1a}
+.bigbar{height:16px;border-radius:4px;background:#0c1120;border:1px solid #1f2a44;overflow:hidden;padding:2px}
+#bigbarFill{height:100%;width:0;border-radius:2px;background:repeating-linear-gradient(90deg,#5aa9ff 0 10px,#7b8cff 10px 20px);transition:width .25s ease;box-shadow:0 0 12px rgba(120,140,255,.5)}
+.bar-meta{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:#aab5cc}
+.bar-meta span:first-child{font-weight:700;color:#fff;font-size:14px}
+.milestones{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.ms{position:relative;font-size:10.5px;text-align:center;padding:6px 2px;border-radius:6px;background:#0e1424;border:1px solid #1e2942;color:#5f6b85;line-height:1.25}
+.ms b{display:block;font-size:11px}
+.ms.done{color:#57d98a;border-color:#245a3d;background:#0f2019}
+.ms.done::after{content:'✓';position:absolute;top:-6px;right:-4px;background:#57d98a;color:#06210f;font-size:9px;font-weight:800;width:15px;height:15px;border-radius:50%;display:grid;place-items:center}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:#0e1424;border:1px solid #1e2942;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column}
+.stat b{font-size:18px;color:#fff;line-height:1.1}
+.stat span{font-size:10.5px;color:#7f8aa3;text-transform:uppercase;letter-spacing:.07em;margin-top:2px}
+.spark-head{display:flex;justify-content:space-between;font-size:10.5px;color:#7f8aa3;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.07em}
+#spark{width:100%;height:64px;display:block;border-radius:6px;background:#0c1120;border:1px solid #1e2942}
+.bench-result{margin-top:10px;background:#0e1424;border:1px solid #1e2942;border-radius:8px;padding:9px 11px;font-size:11.5px;line-height:1.5}
+.bench-row{display:flex;justify-content:space-between;color:#aab5cc}
+.bench-row b{color:#e6ebf5;font-variant-numeric:tabular-nums}
+.bench-row b.med{color:#fbbf24}
+.bench-note{margin-top:4px;font-size:10.5px;color:#6c7891}
+.roster-item{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;cursor:pointer;border:1px solid transparent;transition:.12s}
+.roster-item:hover{background:#141c30}
+.roster-item.sel{background:#151f36;border-color:#33456b}
+.dot{width:10px;height:10px;border-radius:2px;flex:none;box-shadow:0 0 8px currentColor}
+.dot.big{width:12px;height:12px}
+.ri-main{flex:1;min-width:0}
+.ri-top{display:flex;justify-content:space-between;gap:8px;font-size:12.5px}
+.ri-task{color:#8b97b3;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:64%}
+.ri-bar{height:5px;border-radius:2px;background:#0c1120;margin-top:5px;overflow:hidden}
+.ri-bar i{display:block;height:100%;width:0;transition:width .15s linear}
+.ri-lv{font-size:10.5px;color:#8b97b3;background:#0e1424;border:1px solid #1e2942;border-radius:5px;padding:2px 6px;flex:none}
+.roster-item.coffee .ri-task{color:#ffc857}
+.detail-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.detail-head div{display:flex;flex-direction:column;flex:1}
+.detail-head b{font-size:14px}
+.detail-head span.muted{font-size:11px}
+.pill{font-size:11px;font-weight:700;background:#1b2740;border:1px solid #27406b;color:#ffc857;padding:3px 9px;border-radius:99px}
+.detail-row{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#8b97b3;margin:5px 0}
+.detail-row b{color:#e6ebf5;font-weight:600;max-width:64%;text-align:right}
+.detail-bar{height:7px;border-radius:3px;background:#0c1120;overflow:hidden;margin:6px 0 10px;border:1px solid #1e2942}
+.detail-bar i{display:block;height:100%;width:0;transition:width .15s linear}
+.detail-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.detail-stats div{background:#0e1424;border:1px solid #1e2942;border-radius:7px;padding:6px 4px;text-align:center;display:flex;flex-direction:column}
+.detail-stats b{font-size:14px;font-variant-numeric:tabular-nums}
+.detail-stats span{font-size:9px;color:#7f8aa3;text-transform:uppercase;letter-spacing:.04em}
+.detail-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.detail-actions button{padding:9px 6px;font-size:11.5px}
+.detail-empty{font-size:12px;color:#8b97b3;line-height:1.55}
+@media(max-width:1020px){main{grid-template-columns:1fr}.side{max-height:none;overflow:visible}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <span class="logo">👑</span>
+      <div><h1>AGENT OFFICE</h1><p>Head Admin Dev Center — walk the floor, run the crew</p></div>
+    </div>
+    <div class="controls">
+      <button id="btnPause">⏸ Pause</button>
+      <div class="seg" id="speedSeg">
+        <button data-sp="1" class="on">1×</button><button data-sp="2">2×</button><button data-sp="3">3×</button>
+      </div>
+      <button id="btnBench">📊 Benchmark</button>
+      <button id="btnNew">🔄 New Game+</button>
+    </div>
+  </header>
+  <main>
+    <section class="office-pane">
+      <div class="canvas-wrap">
+        <canvas id="office"></canvas>
+        <div id="toasts"></div>
+        <div id="overlay" class="hidden"></div>
+      </div>
+      <div class="hint">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑↓←→</kbd> or <b>click the floor</b> to walk</span>
+        <span>Walk near or click a desk to select an agent</span>
+        <span>Walk over / click a red <b style="color:#ff6b7a">glitch</b> to squash it</span>
+        <span><kbd>Space</kbd> pause · <kbd>E</kbd> espresso · <kbd>Q</kbd> subagent</span>
+      </div>
+    </section>
+    <aside class="side">
+      <div class="card">
+        <div class="card-head"><span>BUILD PROGRESS</span><span id="phaseBadge" class="badge">Prototype</span></div>
+        <div class="bigbar"><div id="bigbarFill"></div></div>
+        <div class="bar-meta"><span id="pctText">0%</span><span id="workText">0 / 1500 pts</span></div>
+        <div class="milestones" id="milestones"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span>BENCHMARK</span><span id="benchTag" class="muted">live</span></div>
+        <div class="stat-grid">
+          <div class="stat"><b id="stTasks">0</b><span>tasks done</span></div>
+          <div class="stat"><b id="stVel">0</b><span>velocity /min</span></div>
+          <div class="stat"><b id="stBugs">0</b><span>bugs squashed</span></div>
+          <div class="stat"><b id="stEta">--</b><span>projected finish</span></div>
+        </div>
+        <div class="spark-head"><span>velocity — last 15s</span><span id="sparkMax"></span></div>
+        <canvas id="spark" width="360" height="64"></canvas>
+        <div id="benchResult" class="bench-result muted">Hit <b>Benchmark</b> for a Monte Carlo finish-time forecast.</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span>TEAM</span><span class="muted" id="teamMeta">5 agents</span></div>
+        <div id="roster"></div>
+      </div>
+      <div class="card" id="detailCard">
+        <div class="card-head"><span>SELECTED AGENT</span><span class="muted">click a desk</span></div>
+        <div id="detail"></div>
+      </div>
+    </aside>
+  </main>
+</div>
+<script>
+'use strict';
+/* ============================================================
+   AGENT OFFICE — Head Admin Dev Center
+   Single-file, zero-dependency top-down pixel office sim.
+   ============================================================ */
+const W = 960, H = 640, TOPWALL = 72;
+const canvas = document.getElementById('office');
+const ctx = canvas.getContext('2d');
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+canvas.width = W * DPR; canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+const PROJECT_NAMES = ['STARFALL', 'NEON HOLLOW', 'DEEP ROOTS', 'IRON TIDE', 'ECHO PRIME', 'VOID BLOOM',
+  'SOLAR DRIFT', 'CRIMSON FORGE', 'LUNAR GARDEN', 'PALE CIRCUIT', 'TURBO SIGNAL', 'EMBER TIDE'];
+const BASE_TARGET = 1500;
+const MILESTONES = [
+  { at: 25, label: 'Prototype', icon: '🧪' },
+  { at: 50, label: 'Alpha', icon: '🌱' },
+  { at: 75, label: 'Beta', icon: '🔧' },
+  { at: 100, label: 'Gold / Ship', icon: '🚀' },
+];
+const TASK_POOL = [
+  ['Player movement', 'code', 22], ['Dash & double jump', 'code', 26], ['Enemy AI patrol', 'code', 28],
+  ['Boss phase script', 'code', 34], ['Save & load system', 'code', 24], ['Level 1 blockout', 'art', 30],
+  ['Boss sprite sheet', 'art', 28], ['Forest tileset', 'art', 26], ['UI icons & HUD', 'art', 22],
+  ['Main theme loop', 'audio', 30], ['Sword swing SFX', 'audio', 18], ['Hit feedback polish', 'polish', 16],
+  ['Camera shake tune', 'polish', 14], ['Menu screen', 'polish', 20], ['Playtest level 2', 'qa', 20],
+  ['Fix collision jank', 'qa', 18], ['Vsync stutter pass', 'qa', 22],
+];
+const BUG_NAMES = ['null pointer in save', 'off-by-one in grid', 'boss stuck on wall', 'audio clipping',
+  'camera jitter', 'duplicate item drop', 'frame drop on hit', 'wrong sprite frame'];
+const AGENT_DEFS = [
+  { id: 'mica', name: 'Mica', role: 'Gameplay Engineer', color: '#5aa9ff', skin: '#f2c9a0', hair: '#2b2b3a', style: 0, speed: 6.4, desk: [190, 190] },
+  { id: 'juno', name: 'Juno', role: 'World Artist', color: '#ff7eb6', skin: '#e8b48c', hair: '#7a3b2e', style: 1, speed: 5.6, desk: [480, 190] },
+  { id: 'rex', name: 'Rex', role: 'Audio Designer', color: '#57d98a', skin: '#c98f6b', hair: '#1f2f3a', style: 2, speed: 5.0, desk: [770, 190] },
+  { id: 'nova', name: 'Nova', role: 'Systems Programmer', color: '#ffc857', skin: '#f5d0b0', hair: '#d9d9e3', style: 3, speed: 6.0, desk: [335, 430] },
+  { id: 'pip', name: 'Pip', role: 'QA & Polish', color: '#b48cff', skin: '#8d5a3b', hair: '#111118', style: 0, speed: 5.4, desk: [625, 430] },
+];
+const COFFEE_SPOT = { x: 88, y: 168 };
+const PLAYER_START = { x: 480, y: 330 };
+const PLAYER_R = 10;
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function fmtTime(s) {
+  s = Math.max(0, s);
+  return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+}
+function randomProjectName(prev) {
+  let n;
+  do { n = pick(PROJECT_NAMES); } while (prev && n === prev);
+  return n;
+}
+
+function buildAgents() {
+  return AGENT_DEFS.map(d => ({
+    ...d,
+    px: d.desk[0], py: d.desk[1], path: [], walk: 0,
+    task: null, status: 'working',
+    xp: 0, level: 1, tasksDone: 0, lastGain: 0,
+    subs: [], subSeq: 1,
+    boost: 0, boostCd: 0, subCd: 0,
+    breakT: rand(9, 20), coffeeT: 0,
+    seed: Math.random() * 10,
+  }));
+}
+
+function buildObstacles() {
+  const list = [];
+  for (const d of AGENT_DEFS) {
+    list.push({ x: d.desk[0] - 84, y: d.desk[1] - 4, w: 168, h: 48 });
+  }
+  list.push({ x: 18, y: 78, w: 116, h: 52 });    // coffee counter
+  list.push({ x: 898, y: 256, w: 42, h: 78 });   // server rack
+  list.push({ x: 892, y: 102, w: 30, h: 32 });   // top-right plant
+  list.push({ x: 32, y: 566, w: 32, h: 30 });    // bottom-left plant
+  list.push({ x: 892, y: 566, w: 32, h: 30 });   // bottom-right plant
+  return list;
+}
+
+const state = {
+  agents: buildAgents(),
+  obstacles: buildObstacles(),
+  run: 1,
+  project: { name: randomProjectName(null), target: BASE_TARGET, work: 0, shipped: false, time: 0 },
+  milestoneIdx: 0,
+  tasksCompleted: 0,
+  bugsSquashed: 0,
+  bugsByAdmin: 0,
+  bugs: [],
+  bugTimer: 5,
+  recent: [], history: [], coarse: 0,
+  particles: [],
+  selected: null,
+  player: { x: PLAYER_START.x, y: PLAYER_START.y, target: null, walk: 0, moving: false },
+  paused: false,
+  speedMul: 1,
+  time: 0,
+  visT: 0,
+  benchRuns: 0,
+};
+let rosterRefs = {};
+const keys = new Set();
+
+/* ---------- game logic ---------- */
+function scaleFactor() { return 1 + (state.run - 1) * 0.22; }
+function selAgent() { return state.agents.find(a => a.id === state.selected) || null; }
+
+function makeTask(a) {
+  if (a.task && Math.random() < 0.13) {
+    return { name: 'Bug fix: ' + pick(BUG_NAMES), kind: 'bug', work: 10 * scaleFactor() };
+  }
+  let t;
+  do { t = pick(TASK_POOL); } while (a.task && a.task.name === t[0]);
+  return { name: t[0], kind: t[1], work: t[2] * scaleFactor() };
+}
+
+function nominalRate(a) {
+  return a.speed * (1 + 0.05 * (a.level - 1)) * (1 + 0.45 * a.subs.length);
+}
+function effectiveRate(a) {
+  if (a.status !== 'working') return 0;
+  return a.speed * (1 + 0.05 * (a.level - 1)) * (a.boost > 0 ? 1.6 : 1) * (1 + 0.45 * a.subs.length);
+}
+function speedMult(a) {
+  return (a.boost > 0 ? 1.6 : 1) * (1 + 0.05 * (a.level - 1)) * (1 + 0.45 * a.subs.length);
+}
+
+function phaseInfo(pct) {
+  if (state.project.shipped) return { name: 'Shipped 🚀', cls: 'ship' };
+  if (pct < 25) return { name: 'Prototype', cls: 'proto' };
+  if (pct < 50) return { name: 'Alpha', cls: 'alpha' };
+  if (pct < 75) return { name: 'Beta', cls: 'beta' };
+  return { name: 'Polish', cls: 'polish' };
+}
+function phaseName() { return phaseInfo(state.project.work / state.project.target * 100).name; }
+
+function checkMilestones() {
+  const P = state.project;
+  const pct = P.work / P.target * 100;
+  while (state.milestoneIdx < MILESTONES.length && pct >= MILESTONES[state.milestoneIdx].at) {
+    const m = MILESTONES[state.milestoneIdx];
+    state.milestoneIdx++;
+    updateMilestonesDOM();
+    if (m.at < 100) {
+      addToast(`${m.icon} Milestone reached: ${m.label}!`, '#ffc857', 3600);
+      confetti(70);
+    }
+  }
+}
+
+function completeTask(a) {
+  const P = state.project;
+  const t = a.task;
+  const isBug = t.kind === 'bug';
+  const gain = isBug ? t.work * 0.5 : t.work;
+  a.lastGain = Math.round(gain);
+  P.work = Math.min(P.target, P.work + gain);
+  a.tasksDone++;
+  a.xp += t.work;
+  state.tasksCompleted++;
+  if (isBug) state.bugsSquashed++;
+  state.recent.push(state.time);
+  const nl = 1 + Math.floor(a.xp / 70);
+  if (nl > a.level) {
+    a.level = nl;
+    addToast(`⭐ ${a.name} hit level ${nl}!`, a.color);
+    levelUpBurst(a);
+  }
+  spawnSparks(a, isBug ? '#ffd166' : a.color);
+  checkMilestones();
+  if (!P.shipped && P.work >= P.target) { shipGame(); a.task = null; return; }
+  a.task = makeTask(a);
+  if (a.task.kind === 'bug') addToast(`🐞 ${a.name} caught a bug — fixing it`, '#ffd166');
+}
+
+function shipGame() {
+  const P = state.project;
+  P.shipped = true; P.work = P.target;
+  for (const a of state.agents) {
+    a.status = 'done'; a.subs = []; a.task = null;
+    a.px = a.desk[0]; a.py = a.desk[1]; a.path = [];
+  }
+  for (const b of state.bugs) b.dead = true;
+  state.bugs = [];
+  checkMilestones();
+  updateMilestonesDOM();
+  confetti(180);
+  addToast(`🚀 ${P.name} SHIPPED in ${fmtTime(P.time)}!`, '#57d98a', 6000);
+  showShipOverlay();
+  if (state.selected) renderDetail();
+}
+
+function newGamePlus() {
+  state.run++;
+  const P = state.project;
+  const prev = P.name;
+  P.name = randomProjectName(prev);
+  P.target = Math.round(BASE_TARGET * Math.pow(1.35, state.run - 1));
+  P.work = 0; P.shipped = false; P.time = 0;
+  state.milestoneIdx = 0; state.tasksCompleted = 0; state.bugsSquashed = 0; state.bugsByAdmin = 0;
+  state.recent = []; state.history = []; state.particles = [];
+  state.benchRuns = 0; state.time = 0; state.coarse = 0;
+  state.bugs = []; state.bugTimer = 6;
+  const pl = state.player; pl.target = null; pl.moving = false; pl.walk = 0;
+  for (const a of state.agents) {
+    a.task = null; a.status = 'working'; a.subs = []; a.boost = 0;
+    a.boostCd = 0; a.subCd = 0; a.path = [];
+    a.px = a.desk[0]; a.py = a.desk[1]; a.walk = 0;
+    a.breakT = rand(8, 18); a.coffeeT = 0;
+    a.task = makeTask(a);
+  }
+  document.getElementById('benchResult').innerHTML = 'Hit <b>Benchmark</b> for a Monte Carlo finish-time forecast.';
+  document.getElementById('benchTag').textContent = 'live';
+  document.getElementById('overlay').classList.add('hidden');
+  addToast(`🔄 Run ${state.run} started — ${P.name} · target ${P.target} pts`, '#5aa9ff');
+  updateMilestonesDOM();
+  renderDetail();
+  updateUI();
+}
+
+function boostAgent(a) {
+  if (!a || state.project.shipped || a.boostCd > 0) return;
+  a.boost = 10; a.boostCd = 12;
+  addToast(`☕ ${a.name} is wired on espresso — ×1.6 for 10s`, '#ff9f5a');
+  spawnSparks(a, '#ff9f5a');
+}
+
+function spawnSub(a) {
+  if (!a || state.project.shipped || a.subCd > 0 || a.subs.length >= 2) return;
+  a.subSeq++;
+  const name = `${a.name}-${a.subSeq}`;
+  a.subs.push({ name, t: 0, life: 18 });
+  a.subCd = 6;
+  addToast(`➕ ${a.name} spawned subagent ${name} (18s)`, a.color);
+  const [cx, cy] = a.desk;
+  const sx = cx + (a.subs.length === 1 ? -98 : 98);
+  spawnBurst(sx, cy + 14, a.color);
+}
+
+function runBenchmark() {
+  const P = state.project;
+  if (P.shipped) { addToast('Already shipped — start New Game+ for a new run.', '#ffc857'); return; }
+  const remaining = P.target - P.work;
+  const nominal = state.agents.reduce((s, a) => s + nominalRate(a), 0);
+  const trials = [];
+  for (let i = 0; i < 200; i++) trials.push(remaining / (nominal * rand(0.72, 1.0)));
+  trials.sort((x, y) => x - y);
+  const best = trials[5], med = trials[100], worst = trials[194];
+  state.benchRuns++;
+  const el = document.getElementById('benchResult');
+  el.innerHTML = `<div class="bench-row"><span>Best case</span><b>${fmtTime(best)}</b></div>
+    <div class="bench-row"><span>Median</span><b class="med">${fmtTime(med)}</b></div>
+    <div class="bench-row"><span>Worst case</span><b>${fmtTime(worst)}</b></div>
+    <div class="bench-note">Monte Carlo · 200 runs · ${Math.max(0, Math.round(remaining))} pts left · run #${state.benchRuns}</div>`;
+  document.getElementById('benchTag').textContent = 'run #' + state.benchRuns;
+  addToast(`📊 Benchmark: median finish ${fmtTime(med)}`, '#ffc857');
+}
+
+/* ---------- glitch events ---------- */
+function spawnBug() {
+  const pl = state.player;
+  let x = W / 2, y = 330, ok = false;
+  for (let i = 0; i < 30 && !ok; i++) {
+    x = rand(64, W - 64); y = rand(TOPWALL + 46, H - 56);
+    ok = true;
+    for (const o of state.obstacles) {
+      if (x > o.x - 18 && x < o.x + o.w + 18 && y > o.y - 18 && y < o.y + o.h + 18) { ok = false; break; }
+    }
+    if (ok && Math.hypot(x - pl.x, y - pl.y) < 80) ok = false;
+    for (const b of state.bugs) {
+      if (!b.dead && Math.hypot(x - b.x, y - b.y) < 90) ok = false;
+    }
+  }
+  if (!ok) { x = 480; y = 330; }
+  let catcher = null, cd = 1e9;
+  for (const a of state.agents) {
+    if (a.status !== 'working') continue;
+    const d = Math.hypot(a.desk[0] - x, a.desk[1] - y);
+    if (d < cd) { cd = d; catcher = a; }
+  }
+  state.bugs.push({
+    x, y, age: 0, life: 15, seed: Math.random() * 10,
+    catcher: catcher ? catcher.id : null,
+    catchAt: catcher ? state.visT + rand(5.5, 8.5) : 0,
+    dead: false,
+  });
+  const zone = x < 330 ? 'left wing' : x < 650 ? 'center floor' : 'right wing';
+  addToast(`⚠️ Glitch spotted — ${zone}! Walk over or click to squash.`, '#ff6b6b', 3600);
+}
+
+function squashBug(b, byId) {
+  if (b.dead) return;
+  b.dead = true;
+  const P = state.project;
+  const gain = 6;
+  const isAdmin = byId === 'admin';
+  if (!P.shipped) {
+    P.work = Math.min(P.target, P.work + gain);
+    if (isAdmin) {
+      state.bugsSquashed++; state.bugsByAdmin++;
+      addToast(`🧹 Head Admin squashed a glitch! +${gain} pts`, '#ff6b6b');
+    } else {
+      const a = state.agents.find(x => x.id === byId);
+      state.bugsSquashed++;
+      addToast(`🐞 ${a ? a.name : 'Agent'} auto-caught a glitch — +${gain} pts`, a ? a.color : '#ffc857');
+      if (a) {
+        state.particles.push({ type: 'beam', x: a.px, y: a.py - 14, x2: b.x, y2: b.y, vx: 0, vy: 0, life: 0.35, max: 0.35, color: a.color, g: 0 });
+      }
+    }
+    spawnBurst(b.x, b.y, '#ff6b6b');
+    state.particles.push({ type: 'text', text: '+1 BUG', x: b.x, y: b.y - 22, vx: 0, vy: -30, life: 0.9, max: 0.9, color: isAdmin ? '#fbbf24' : '#ff8f9c', size: 11 });
+    checkMilestones();
+    if (!P.shipped && P.work >= P.target) shipGame();
+  }
+}
+
+/* ---------- movement helpers ---------- */
+function walkAlong(a, dt) {
+  if (!a.path || !a.path.length) return true;
+  const tgt = a.path[0];
+  const dx = tgt.x - a.px, dy = tgt.y - a.py, d = Math.hypot(dx, dy);
+  const step = 112 * dt;
+  if (d <= step) { a.px = tgt.x; a.py = tgt.y; a.path.shift(); }
+  else { a.px += dx / d * step; a.py += dy / d * step; }
+  a.walk += dt * 12;
+  return a.path.length === 0;
+}
+
+function canStand(x, y, r) {
+  if (x < 28 || x > W - 28 || y < 86 || y > H - 30) return false;
+  for (const o of state.obstacles) {
+    if (x > o.x - r && x < o.x + o.w + r && y > o.y - r && y < o.y + o.h + r) return false;
+  }
+  return true;
+}
+function tryMove(p, mx, my) {
+  if (canStand(p.x + mx, p.y + my, PLAYER_R)) { p.x += mx; p.y += my; return true; }
+  return false;
+}
+function movePlayer(dt) {
+  const p = state.player;
+  let dx = 0, dy = 0;
+  if (keys.has('a') || keys.has('arrowleft')) dx -= 1;
+  if (keys.has('d') || keys.has('arrowright')) dx += 1;
+  if (keys.has('w') || keys.has('arrowup')) dy -= 1;
+  if (keys.has('s') || keys.has('arrowdown')) dy += 1;
+  if (dx || dy) {
+    const len = Math.hypot(dx, dy); dx /= len; dy /= len;
+    p.target = null;
+  } else if (p.target) {
+    const tx = p.target.x - p.x, ty = p.target.y - p.y, d = Math.hypot(tx, ty);
+    if (d < 5) p.target = null;
+    else { dx = tx / d; dy = ty / d; }
+  }
+  if (dx || dy) {
+    const sp = 210 * dt;
+    const movedX = tryMove(p, dx * sp, 0);
+    const movedY = tryMove(p, 0, dy * sp);
+    if (p.target && !movedX && !movedY) p.target = null; // stuck: cancel auto-walk
+    if (movedX || movedY) { p.walk += dt * 13; p.moving = true; } else p.moving = false;
+  } else {
+    p.moving = false;
+  }
+  // proximity selection: walking near a desk selects that agent
+  let near = null, nd = 1e9;
+  for (const a of state.agents) {
+    const d = Math.hypot(p.x - a.desk[0], p.y - (a.desk[1] + 26));
+    if (d < nd) { nd = d; near = a; }
+  }
+  if (near && nd < 82 && state.selected !== near.id) {
+    state.selected = near.id;
+    renderDetail();
+    updateUI();
+  }
+}
+
+/* ---------- simulation tick ---------- */
+function update(dt) {
+  state.time += dt;
+  state.visT += dt;
+  const P = state.project;
+  if (!P.shipped) P.time += dt;
+
+  for (const a of state.agents) {
+    a.boost = Math.max(0, a.boost - dt);
+    a.boostCd = Math.max(0, a.boostCd - dt);
+    a.subCd = Math.max(0, a.subCd - dt);
+    if (a.subs.length) {
+      for (const s of a.subs) s.t += dt;
+      a.subs = a.subs.filter(s => s.t < s.life);
+    }
+    if (P.shipped) { a.status = 'done'; continue; }
+    if (a.status === 'coffee') {
+      a.coffeeT -= dt;
+      if (a.coffeeT <= 0) {
+        a.status = 'to_desk';
+        a.path = [{ x: COFFEE_SPOT.x, y: COFFEE_SPOT.y }, { x: a.desk[0], y: a.desk[1] }];
+      }
+      continue;
+    }
+    if (a.status === 'to_coffee') {
+      if (walkAlong(a, dt)) { a.status = 'coffee'; a.coffeeT = 3.2; }
+      continue;
+    }
+    if (a.status === 'to_desk') {
+      if (walkAlong(a, dt)) { a.status = 'working'; a.px = a.desk[0]; a.py = a.desk[1]; }
+      continue;
+    }
+    // working
+    a.breakT -= dt;
+    if (a.breakT <= 0) {
+      a.breakT = rand(19, 33);
+      a.status = 'to_coffee';
+      a.path = [{ x: a.desk[0], y: a.desk[1] - 44 }, { x: COFFEE_SPOT.x, y: COFFEE_SPOT.y }];
+      continue;
+    }
+    if (!a.task) a.task = makeTask(a);
+    a.task.done = (a.task.done || 0) + effectiveRate(a) * dt;
+    if (a.task.done >= a.task.work) completeTask(a);
+  }
+
+  // glitch spawns & resolution
+  if (!P.shipped) {
+    state.bugTimer -= dt;
+    if (state.bugTimer <= 0) {
+      state.bugTimer = rand(9, 14);
+      if (state.bugs.filter(b => !b.dead).length < 2) spawnBug();
+    }
+  }
+  for (const b of state.bugs) {
+    if (b.dead) continue;
+    b.age += dt;
+    if (b.catchAt && state.visT >= b.catchAt) {
+      let c = state.agents.find(a => a.id === b.catcher);
+      if (c && c.status === 'working') {
+        squashBug(b, c.id);
+      } else {
+        // assigned agent is off desk — hand the glitch to any free agent
+        const alt = state.agents.find(a => a.status === 'working');
+        if (alt) { b.catcher = alt.id; b.catchAt = state.visT + 0.9; }
+        else b.catchAt = state.visT + 0.9;
+      }
+    }
+    if (!b.dead && b.age >= b.life) {
+      b.dead = true;
+      if (!P.shipped) {
+        P.work = Math.max(0, P.work - 12);
+        addToast('💥 Glitch escaped! -12 pts', '#ff6b6b');
+        spawnBurst(b.x, b.y, '#ff6b6b');
+      }
+    }
+  }
+  if (state.bugs.some(b => b.dead)) state.bugs = state.bugs.filter(b => !b.dead);
+
+  // Head Admin squashes glitches just by walking over them
+  const pl = state.player;
+  for (const b of state.bugs) {
+    if (!b.dead && Math.hypot(pl.x - b.x, pl.y - b.y) < 34) squashBug(b, 'admin');
+  }
+  if (state.bugs.some(b => b.dead)) state.bugs = state.bugs.filter(b => !b.dead);
+
+  // particles
+  if (state.particles.length) {
+    for (const p of state.particles) {
+      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.g) p.vy += p.g * dt;
+      if (p.vr) p.rot += p.vr * dt;
+    }
+    state.particles = state.particles.filter(p => p.life > 0);
+  }
+
+  state.coarse += dt;
+  if (state.coarse >= 0.25) {
+    state.coarse = 0;
+    const cutoff = state.time - 20;
+    state.recent = state.recent.filter(t => t >= cutoff);
+    state.history.push(state.recent.length * 3);
+    if (state.history.length > 60) state.history.shift();
+  }
+}
+/* ---------- particles ---------- */
+function spawnBurst(x, y, color) {
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2 + rand(-0.3, 0.3);
+    const sp = rand(40, 95);
+    state.particles.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 15, life: rand(0.45, 0.8), max: 0.8, color, size: rand(2, 4), g: 120 });
+  }
+}
+function spawnSparks(a, color) {
+  for (let i = 0; i < 7; i++) {
+    const ang = -Math.PI / 2 + rand(-0.9, 0.9);
+    const sp = rand(40, 110);
+    state.particles.push({ x: a.px, y: a.py - 18, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: rand(0.55, 0.95), max: 0.95, color, size: rand(2, 4), g: 140 });
+  }
+  if (a.lastGain > 0) {
+    state.particles.push({ type: 'text', text: '+' + a.lastGain, x: a.px, y: a.py - 46, vx: 0, vy: -28, life: 0.9, max: 0.9, color, size: 12 });
+  }
+}
+function levelUpBurst(a) {
+  for (let i = 0; i < 14; i++) {
+    const ang = (i / 14) * Math.PI * 2;
+    const sp = rand(50, 95);
+    state.particles.push({ x: a.px, y: a.py - 18, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 20, life: rand(0.5, 0.85), max: 0.85, color: '#fde047', size: rand(2, 3.5), g: 90 });
+  }
+  state.particles.push({ type: 'text', text: 'LEVEL UP!', x: a.px, y: a.py - 52, vx: 0, vy: -26, life: 1.1, max: 1.1, color: '#fde047', size: 13 });
+}
+function confetti(n) {
+  const colors = ['#5aa9ff', '#ff7eb6', '#57d98a', '#ffc857', '#b48cff', '#ff9f5a', '#fde047'];
+  for (let i = 0; i < n; i++) {
+    state.particles.push({
+      type: 'confetti', x: Math.random() * W, y: -20 - Math.random() * 140,
+      vx: rand(-60, 60), vy: rand(60, 190), rot: Math.random() * 6.28, vr: rand(-9, 9),
+      w: Math.round(rand(5, 10)), h: Math.round(rand(3, 7)), color: colors[i % colors.length],
+      life: rand(3, 4.5), max: 4.5, g: 90,
+    });
+  }
+}
+
+/* ---------- pixel character sprite ---------- */
+function drawChar(x, y, o) {
+  const s = o.scale || 1;
+  const walk = o.walkPhase || 0;
+  const moving = !!o.walking;
+  const step = moving ? Math.sin(walk) : 0;
+  x = Math.round(x); y = Math.round(y);
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(x - Math.round(9 * s), y - 2, Math.round(18 * s), 5);
+  // legs
+  const l1 = Math.max(0, step * 2 * s), l2 = Math.max(0, -step * 2 * s);
+  ctx.fillStyle = '#1a2030';
+  ctx.fillRect(x - Math.round(6 * s), y - Math.round(8 * s) + Math.round(l1), Math.round(5 * s), Math.round(8 * s - l1));
+  ctx.fillRect(x + Math.round(1 * s), y - Math.round(8 * s) + Math.round(l2), Math.round(5 * s), Math.round(8 * s - l2));
+  // body
+  const bob = o.bob || 0;
+  const bodyY = y - Math.round(19 * s) + Math.round(bob);
+  ctx.fillStyle = o.color;
+  ctx.fillRect(x - Math.round(8 * s), bodyY, Math.round(16 * s), Math.round(12 * s));
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fillRect(x - Math.round(8 * s), bodyY, Math.round(16 * s), Math.max(2, Math.round(2.5 * s)));
+  // hands
+  ctx.fillStyle = o.skin;
+  if (o.seated) {
+    const hb = o.typing ? Math.sin(o.t * 12 + (o.seed || 0)) * 1.6 : 0;
+    ctx.fillRect(x - Math.round(14 * s), Math.round(y - 10 * s + hb), Math.round(6 * s), Math.round(4 * s));
+    ctx.fillRect(x + Math.round(8 * s), Math.round(y - 10 * s - hb), Math.round(6 * s), Math.round(4 * s));
+  } else {
+    ctx.fillRect(x - Math.round(11 * s), bodyY + Math.round(5 * s + step * 1.5), Math.round(3 * s), Math.round(4 * s));
+    ctx.fillRect(x + Math.round(8 * s), bodyY + Math.round(5 * s - step * 1.5), Math.round(3 * s), Math.round(4 * s));
+  }
+  // head
+  const headY = bodyY - Math.round(14 * s);
+  ctx.fillStyle = o.skin;
+  ctx.fillRect(x - Math.round(8 * s), headY, Math.round(16 * s), Math.round(14 * s));
+  // hair
+  ctx.fillStyle = o.hair;
+  ctx.fillRect(x - Math.round(8 * s), headY, Math.round(16 * s), Math.round(5 * s));
+  const st = o.style || 0;
+  if (st === 0) {
+    ctx.fillRect(x - Math.round(8 * s), headY, Math.round(2.5 * s), Math.round(9 * s));
+    ctx.fillRect(x + Math.round(5.5 * s), headY, Math.round(2.5 * s), Math.round(9 * s));
+  } else if (st === 1) {
+    ctx.fillRect(x - Math.round(8 * s), headY, Math.round(16 * s), Math.round(7 * s));
+    ctx.fillStyle = o.skin;
+    ctx.fillRect(x - Math.round(2 * s), headY + Math.round(5 * s), Math.round(4 * s), Math.round(3 * s));
+  } else if (st === 2) {
+    ctx.fillRect(x - Math.round(7 * s), headY - Math.round(2 * s), Math.round(14 * s), Math.round(4 * s));
+    ctx.fillRect(x - Math.round(8 * s), headY, Math.round(3 * s), Math.round(8 * s));
+    ctx.fillRect(x + Math.round(5 * s), headY, Math.round(3 * s), Math.round(8 * s));
+  } else {
+    ctx.fillRect(x - Math.round(8 * s), headY, Math.round(16 * s), Math.round(6 * s));
+    ctx.fillRect(x + Math.round(4 * s), headY, Math.round(4 * s), Math.round(11 * s));
+  }
+  // eyes
+  const eyeY = headY + Math.round(7.5 * s);
+  ctx.fillStyle = '#141821';
+  if (o.blink || o.eyesClosed) {
+    ctx.fillRect(x - Math.round(5 * s), eyeY + Math.round(s), Math.round(3 * s), Math.max(1, Math.round(1.5 * s)));
+    ctx.fillRect(x + Math.round(2 * s), eyeY + Math.round(s), Math.round(3 * s), Math.max(1, Math.round(1.5 * s)));
+  } else {
+    ctx.fillRect(x - Math.round(5 * s), eyeY, Math.round(2 * s), Math.round(3 * s));
+    ctx.fillRect(x + Math.round(3 * s), eyeY, Math.round(2 * s), Math.round(3 * s));
+  }
+  // mouth
+  ctx.fillStyle = '#7a3a3a';
+  if (o.happy) ctx.fillRect(x - Math.round(3 * s), headY + Math.round(11 * s), Math.round(6 * s), Math.max(1, Math.round(1.5 * s)));
+  else ctx.fillRect(x - Math.round(2 * s), headY + Math.round(11 * s), Math.round(4 * s), Math.max(1, Math.round(1.5 * s)));
+}
+
+/* ---------- room dressing ---------- */
+function drawRoom() {
+  const TILE = 32;
+  for (let ty = TOPWALL; ty < H; ty += TILE) {
+    for (let tx = 0; tx < W; tx += TILE) {
+      const even = ((tx / TILE | 0) + (ty / TILE | 0)) % 2 === 0;
+      ctx.fillStyle = even ? '#151b2a' : '#121726';
+      ctx.fillRect(tx, ty, TILE, TILE);
+    }
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.025)';
+  for (let i = 0; i < 46; i++) {
+    const fx = (i * 197 + 31) % (W - 60) + 20, fy = TOPWALL + ((i * 113 + 17) % (H - TOPWALL - 40)) + 10;
+    ctx.fillRect(fx, fy, 3, 2);
+  }
+  // top wall
+  ctx.fillStyle = '#1b2234'; ctx.fillRect(0, 0, W, TOPWALL);
+  for (let x = 0; x < W; x += 48) { ctx.fillStyle = 'rgba(255,255,255,0.03)'; ctx.fillRect(x, 0, 2, TOPWALL); }
+  const wg = ctx.createLinearGradient(0, 0, 0, TOPWALL);
+  wg.addColorStop(0, 'rgba(0,0,0,0.25)'); wg.addColorStop(0.4, 'rgba(0,0,0,0)');
+  ctx.fillStyle = wg; ctx.fillRect(0, 0, W, TOPWALL);
+  ctx.fillStyle = '#0c111c'; ctx.fillRect(0, TOPWALL - 6, W, 6);
+  ctx.fillStyle = '#2a3550'; ctx.fillRect(0, TOPWALL - 8, W, 2);
+  // side + bottom walls
+  ctx.fillStyle = '#0d1320';
+  ctx.fillRect(0, TOPWALL, 16, H - TOPWALL);
+  ctx.fillRect(W - 16, TOPWALL, 16, H - TOPWALL);
+  ctx.fillRect(0, H - 16, W, 16);
+  ctx.fillStyle = '#242e46';
+  ctx.fillRect(15, TOPWALL, 2, H - TOPWALL);
+  ctx.fillRect(W - 17, TOPWALL, 2, H - TOPWALL);
+  ctx.fillRect(0, H - 17, W, 2);
+  // shadow under top wall
+  const sh1 = ctx.createLinearGradient(0, TOPWALL, 0, TOPWALL + 26);
+  sh1.addColorStop(0, 'rgba(0,0,0,0.35)'); sh1.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sh1; ctx.fillRect(16, TOPWALL, W - 32, 26);
+  // door mat bottom center
+  ctx.fillStyle = '#18223a'; ctx.fillRect(444, H - 26, 72, 18);
+  ctx.fillStyle = '#2b3a5e'; ctx.fillRect(448, H - 23, 64, 12);
+  ctx.fillStyle = '#4a5f92'; ctx.fillRect(452, H - 20, 56, 2); ctx.fillRect(452, H - 15, 56, 2);
+}
+
+function drawSign() {
+  ctx.fillStyle = '#0b0f19'; ctx.fillRect(22, 10, 136, 46);
+  ctx.fillStyle = '#2c3854'; ctx.fillRect(24, 12, 132, 42);
+  ctx.fillStyle = '#161d2f'; ctx.fillRect(26, 14, 128, 38);
+  ctx.fillStyle = '#fbbf24'; ctx.font = '800 11px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('👑 HEAD ADMIN', 90, 28);
+  ctx.fillStyle = '#8b97b3'; ctx.font = '600 8px system-ui,sans-serif';
+  ctx.fillText('DEV CENTER · FLOOR 1', 90, 43);
+}
+
+function drawWhiteboard() {
+  const P = state.project;
+  const x = 336, y = 12, w = 272, h = 50;
+  ctx.fillStyle = '#0b0f19'; ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+  ctx.fillStyle = '#2c3854'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+  ctx.fillStyle = '#e8eef7'; ctx.fillRect(x, y, w, h);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#1e2a44'; ctx.font = '800 11px system-ui,sans-serif';
+  ctx.fillText(P.name + ' — ' + phaseName(), x + 10, y + 11);
+  const p = Math.min(1, P.work / P.target);
+  ctx.fillStyle = '#c3cddd'; ctx.fillRect(x + 10, y + 20, w - 20, 9);
+  ctx.fillStyle = '#3b82f6'; ctx.fillRect(x + 10, y + 20, Math.max(3, (w - 20) * p), 9);
+  ctx.fillStyle = '#f8fafc'; ctx.fillRect(x + 10, y + 20, Math.max(3, (w - 20) * p), 2);
+  ctx.fillStyle = '#1e2a44'; ctx.font = '700 10px system-ui,sans-serif'; ctx.textAlign = 'right';
+  ctx.fillText(Math.floor(p * 100) + '%', x + w - 10, y + 37);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#5b6b84'; ctx.font = '600 9px system-ui,sans-serif';
+  ctx.fillText('run ' + state.run + ' · ' + state.tasksCompleted + ' tasks · ' + state.bugsSquashed + ' bugs · admin ' + state.bugsByAdmin, x + 10, y + 37);
+}
+
+function drawClock() {
+  const cx = 864, cy = 34, r = 17;
+  ctx.fillStyle = '#0b0f19'; ctx.fillRect(cx - r - 4, cy - r - 4, (r + 4) * 2, (r + 4) * 2);
+  ctx.fillStyle = '#e8eef7'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  const now = new Date();
+  const ha = ((now.getHours() % 12) + now.getMinutes() / 60) / 12 * Math.PI * 2 - Math.PI / 2;
+  const ma = (now.getMinutes() + now.getSeconds() / 60) / 60 * Math.PI * 2 - Math.PI / 2;
+  ctx.strokeStyle = '#1e2a44'; ctx.lineWidth = 2; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ha) * 8, cy + Math.sin(ha) * 8); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ma) * 12, cy + Math.sin(ma) * 12); ctx.stroke();
+  ctx.fillStyle = '#1e2a44'; ctx.fillRect(cx - 1, cy - 1, 3, 3);
+}
+
+function drawPlant(x, y) {
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x - 13, y + 1, 26, 5);
+  ctx.fillStyle = '#6b4330'; ctx.fillRect(x - 11, y - 10, 22, 13);
+  ctx.fillStyle = '#543325'; ctx.fillRect(x - 9, y + 1, 18, 2);
+  ctx.fillStyle = '#8a5a40'; ctx.fillRect(x - 13, y - 14, 26, 5);
+  ctx.fillStyle = '#1f6b45';
+  ctx.fillRect(x - 13, y - 26, 12, 9); ctx.fillRect(x + 1, y - 26, 12, 9);
+  ctx.fillRect(x - 5, y - 34, 12, 12);
+  ctx.fillStyle = '#2f8f5b';
+  ctx.fillRect(x - 10, y - 24, 8, 5); ctx.fillRect(x + 3, y - 30, 8, 6);
+  ctx.fillRect(x - 2, y - 32, 6, 4);
+  ctx.fillStyle = '#3fb371';
+  ctx.fillRect(x - 8, y - 22, 3, 3); ctx.fillRect(x + 5, y - 28, 3, 3); ctx.fillRect(x, y - 30, 2, 2);
+}
+
+function drawCoffeeArea(t) {
+  ctx.fillStyle = '#0d1220'; ctx.fillRect(18, 82, 120, 52);
+  ctx.fillStyle = '#3a2c22'; ctx.fillRect(20, 84, 116, 44);
+  ctx.fillStyle = '#4d3a2c'; ctx.fillRect(20, 84, 116, 5);
+  ctx.fillStyle = '#2c211a'; ctx.fillRect(20, 124, 116, 4);
+  // machine
+  ctx.fillStyle = '#161d2e'; ctx.fillRect(30, 88, 42, 36);
+  ctx.fillStyle = '#39465f'; ctx.fillRect(32, 90, 38, 30);
+  ctx.fillStyle = '#1b2436'; ctx.fillRect(36, 94, 30, 10);
+  ctx.fillStyle = '#e8eef7'; ctx.fillRect(42, 108, 10, 12);
+  ctx.fillStyle = Math.floor(t * 2) % 2 ? '#ff5e6e' : '#7a2a33'; ctx.fillRect(65, 93, 3, 3);
+  ctx.fillStyle = '#57d98a'; ctx.fillRect(65, 99, 3, 3);
+  // steam
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  const s = Math.sin(t * 3) * 2;
+  ctx.fillRect(Math.round(45 + s), 82, 2, 4); ctx.fillRect(Math.round(49 - s), 79, 2, 4);
+  // cups
+  ctx.fillStyle = '#e8eef7'; ctx.fillRect(86, 110, 10, 4); ctx.fillRect(88, 106, 10, 4);
+  ctx.fillStyle = '#cbd5e1'; ctx.fillRect(86, 113, 10, 1); ctx.fillRect(88, 109, 10, 1);
+  // label
+  ctx.fillStyle = '#0e1524'; ctx.fillRect(96, 86, 34, 14);
+  ctx.fillStyle = '#fbbf24'; ctx.font = '800 8px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('COFFEE', 113, 93);
+  // coffee waiting spot marker
+  ctx.strokeStyle = 'rgba(251,191,36,0.22)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.arc(COFFEE_SPOT.x, COFFEE_SPOT.y, 13, 0, 7); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawServerRack(t) {
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(898, 330, 42, 6);
+  ctx.fillStyle = '#0c111d'; ctx.fillRect(896, 254, 46, 80);
+  ctx.fillStyle = '#1a2338'; ctx.fillRect(899, 257, 40, 74);
+  ctx.fillStyle = '#2a3652'; ctx.fillRect(899, 257, 40, 4);
+  for (let i = 0; i < 6; i++) {
+    const y = 266 + i * 10;
+    ctx.fillStyle = '#0f1626'; ctx.fillRect(903, y, 32, 8);
+    ctx.fillStyle = Math.floor(t * (1.5 + i * 0.37) + i * 1.3) % 2 === 0 ? '#57d98a' : '#1f3a2c';
+    ctx.fillRect(906, y + 3, 3, 3);
+    ctx.fillStyle = Math.floor(t * 3 + i) % 3 === 0 ? '#fbbf24' : '#3a3220';
+    ctx.fillRect(912, y + 3, 3, 3);
+    ctx.fillStyle = Math.floor(t * 2.2 + i * 0.9) % 3 !== 0 ? '#38bdf8' : '#16283a';
+    ctx.fillRect(918, y + 3, 3, 3);
+    ctx.fillStyle = '#1e2a44'; ctx.fillRect(924, y + 3, 8, 3);
+  }
+}
+
+/* ---------- desk + agent ---------- */
+function drawDeskAgent(a, t) {
+  const cx = a.desk[0], cy = a.desk[1];
+  const sel = state.selected === a.id;
+  const away = a.status === 'to_coffee' || a.status === 'coffee' || a.status === 'to_desk';
+  const done = a.status === 'done';
+
+  if (sel) {
+    ctx.save();
+    ctx.strokeStyle = a.color; ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 5);
+    ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.strokeRect(cx - 92 + 0.5, cy - 42 + 0.5, 184, 126);
+    ctx.restore();
+  }
+
+  // desk shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(cx - 80, cy + 44, 160, 7);
+  // chair (visible when agent is away)
+  if (away) {
+    ctx.fillStyle = '#1c2334'; ctx.fillRect(cx - 15, cy - 8, 30, 13);
+    ctx.fillStyle = '#2a3450'; ctx.fillRect(cx - 12, cy - 6, 24, 6);
+  }
+  // desk body
+  ctx.fillStyle = '#2a2019'; ctx.fillRect(cx - 80, cy + 10, 160, 36);
+  ctx.fillStyle = '#3c2d23'; ctx.fillRect(cx - 80, cy + 4, 160, 30);
+  ctx.fillStyle = '#584434'; ctx.fillRect(cx - 78, cy + 4, 156, 3);
+  ctx.fillStyle = '#463528'; ctx.fillRect(cx - 80, cy + 30, 160, 4);
+  ctx.fillStyle = '#221913'; ctx.fillRect(cx + 46, cy + 34, 28, 11);
+  ctx.fillStyle = '#4e3b2d'; ctx.fillRect(cx + 56, cy + 39, 8, 2);
+  ctx.fillStyle = '#1b1410'; ctx.fillRect(cx - 72, cy + 44, 8, 6); ctx.fillRect(cx + 64, cy + 44, 8, 6);
+
+  // keyboard
+  ctx.fillStyle = '#171e2e'; ctx.fillRect(cx - 24, cy + 14, 38, 9);
+  ctx.fillStyle = '#2b3650';
+  for (let i = 0; i < 4; i++) ctx.fillRect(cx - 21 + i * 8, cy + 16, 5, 2);
+  ctx.fillRect(cx - 16, cy + 19, 22, 2);
+
+  // monitor (right side of desk)
+  const mx = cx + 50, my = cy - 12;
+  ctx.fillStyle = '#0a0e18'; ctx.fillRect(mx - 24, my - 2, 48, 34);
+  ctx.fillStyle = '#232d44'; ctx.fillRect(mx - 22, my, 44, 28);
+  if (away) {
+    ctx.fillStyle = '#0e1422'; ctx.fillRect(mx - 20, my + 2, 40, 24);
+    ctx.fillStyle = '#7f8aa3'; ctx.font = '700 10px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('☕', mx, my + 14);
+  } else if (done) {
+    ctx.fillStyle = '#0e1422'; ctx.fillRect(mx - 20, my + 2, 40, 24);
+    ctx.fillStyle = '#57d98a'; ctx.font = '700 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('✓', mx, my + 14);
+  } else {
+    ctx.fillStyle = '#0b101c'; ctx.fillRect(mx - 20, my + 2, 40, 24);
+    const p = a.task ? Math.min(1, (a.task.done || 0) / a.task.work) : 0;
+    const flick = Math.floor(t * 3 + a.seed) % 4 !== 0;
+    for (let i = 0; i < 4; i++) {
+      if (i === 3 && !flick) continue;
+      const lw = 7 + ((i * 9 + Math.floor(a.seed * 3)) % 16);
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.28)' : a.color;
+      ctx.fillRect(mx - 16, my + 5 + i * 4, Math.round(lw * (0.35 + 0.65 * p)), 2);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(mx - 16, my + 22, 32, 3);
+    ctx.fillStyle = a.color; ctx.fillRect(mx - 16, my + 22, Math.max(0.5, 32 * p), 3);
+  }
+  ctx.fillStyle = '#1c2438'; ctx.fillRect(mx - 5, my + 28, 10, 4);
+  if (!away && !done) {
+    ctx.fillStyle = 'rgba(90,169,255,0.06)'; ctx.fillRect(mx - 26, cy + 6, 52, 22);
+  }
+
+  // subagents around the desk
+  a.subs.forEach((s, i) => {
+    const sx = cx + (i === 0 ? -116 : 116);
+    const sy = cy + 42;
+    const bob = Math.sin(t * 9 + i * 1.7 + a.seed) * 1.8;
+    ctx.strokeStyle = a.color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(sx, sy + 3, 17, 6, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+    drawChar(sx, sy + bob, {
+      scale: 0.85, color: a.color, skin: a.skin, hair: a.hair, style: a.style,
+      walking: true, walkPhase: t * 12 + i * 2,
+      blink: (t * 0.9 + a.seed + i) % 3.5 < 0.12, seed: a.seed,
+    });
+    const lp = Math.max(0, 1 - s.t / s.life);
+    ctx.font = '700 9px system-ui,sans-serif';
+    const nw = Math.ceil(ctx.measureText(s.name).width) + 10;
+    ctx.fillStyle = 'rgba(8,12,20,0.92)'; ctx.fillRect(sx - nw / 2, sy + 9, nw, 13);
+    ctx.fillStyle = a.color; ctx.fillRect(sx - nw / 2, sy + 9, nw, 1);
+    ctx.fillStyle = '#e8edf7'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(s.name, sx, sy + 16);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(sx - 12, sy + 25, 24, 4);
+    ctx.fillStyle = a.color; ctx.fillRect(sx - 12, sy + 25, Math.max(0.5, 24 * lp), 4);
+  });
+
+  // seated agent
+  if (!away) {
+    const blink = ((t * 0.8 + a.seed) % 4) < 0.12;
+    drawChar(cx, cy + 8, {
+      scale: 1, color: a.color, skin: a.skin, hair: a.hair, style: a.style,
+      seated: true, typing: a.status === 'working', t, seed: a.seed,
+      blink, eyesClosed: done, happy: done,
+    });
+  }
+  // espresso aura
+  if (!away && !done && a.boost > 0) {
+    ctx.fillStyle = '#ff9f5a';
+    for (let i = 0; i < 3; i++) {
+      const ang = t * 4 + i * 2.1;
+      ctx.fillRect(Math.round(cx + Math.cos(ang) * 32), Math.round(cy - 30 + Math.sin(ang) * 6), 3, 3);
+    }
+  }
+
+  // name pill + task progress
+  const tag = a.name + (a.level > 1 ? ' · Lv' + a.level : '');
+  ctx.font = '600 11px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const tw = Math.ceil(ctx.measureText(tag).width) + 16;
+  ctx.fillStyle = 'rgba(8,12,20,0.9)'; ctx.fillRect(cx - tw / 2, cy + 52, tw, 17);
+  ctx.fillStyle = a.color;
+  ctx.fillRect(cx - tw / 2, cy + 52, tw, 1); ctx.fillRect(cx - tw / 2, cy + 68, tw, 1);
+  ctx.fillRect(cx - tw / 2, cy + 52, 1, 17); ctx.fillRect(cx + tw / 2 - 1, cy + 52, 1, 17);
+  ctx.fillStyle = '#e8edf7'; ctx.fillText(tag, cx, cy + 61);
+  const p2 = a.task ? Math.min(1, (a.task.done || 0) / a.task.work) : (done ? 1 : 0);
+  ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(cx - 38, cy + 74, 76, 5);
+  ctx.fillStyle = a.color; ctx.fillRect(cx - 38, cy + 74, Math.max(0.5, 76 * p2), 5);
+
+  // speech bubble when selected
+  if (sel) {
+    let txt = done ? 'Shipped! 🎉' : away ? (a.status === 'coffee' ? 'Coffee break ☕' : 'Grabbing coffee ☕')
+      : a.boost > 0 ? '⚡ ' + (a.task ? a.task.name : 'boosted') : (a.task ? a.task.name : '...');
+    if (txt.length > 28) txt = txt.slice(0, 27) + '…';
+    ctx.font = '600 11px system-ui,sans-serif';
+    const bw = Math.min(240, Math.ceil(ctx.measureText(txt).width) + 20);
+    const bx = cx, by = cy - 58;
+    ctx.fillStyle = a.color; ctx.fillRect(bx - bw / 2, by - 11, bw, 21);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(bx - bw / 2, by + 8, bw, 2);
+    ctx.fillStyle = a.color; ctx.fillRect(bx - 4, by + 10, 8, 4); ctx.fillRect(bx - 2, by + 14, 4, 2);
+    ctx.fillStyle = '#0b0f17'; ctx.fillText(txt, bx, by);
+  }
+}
+
+/* ---------- walking agents, glitch bugs, player ---------- */
+function drawWalkers(t) {
+  for (const a of state.agents) {
+    if (a.status !== 'to_coffee' && a.status !== 'coffee' && a.status !== 'to_desk') continue;
+    const blink = ((t * 0.8 + a.seed) % 4) < 0.12;
+    const walking = a.status !== 'coffee';
+    drawChar(a.px, a.py, {
+      scale: 1, color: a.color, skin: a.skin, hair: a.hair, style: a.style,
+      walking, walkPhase: a.walk, blink, seed: a.seed,
+    });
+    ctx.font = '14px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('☕', Math.round(a.px + 13), Math.round(a.py - 42 + Math.sin(t * 4 + a.seed) * 2));
+  }
+}
+
+function drawBug(b, t) {
+  const x = Math.round(b.x), y = Math.round(b.y);
+  const flick = Math.floor(t * 14 + b.seed) % 3;
+  // pulsing warning ring
+  const r = 21 + Math.sin(t * 7 + b.seed) * 3;
+  ctx.strokeStyle = 'rgba(255,80,100,' + (0.55 + 0.3 * Math.sin(t * 9 + b.seed)).toFixed(2) + ')';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+  // radial danger glow
+  ctx.fillStyle = 'rgba(255,60,90,0.10)';
+  ctx.fillRect(x - 30, y - 20, 60, 40);
+  // glitch blocks
+  const cols = ['#ff4d5e', '#ff2d78', '#ff8a3d', '#c81e4a', '#ff5e5e'];
+  for (let i = 0; i < 6; i++) {
+    const sd = b.seed * 3 + i * 7.1;
+    const ox = Math.round(Math.sin(Math.floor(t * 12 + i * 0.7) * 1.7 + sd) * 11) - 4;
+    const oy = Math.round(Math.cos(Math.floor(t * 12 + i * 0.9) * 1.3 + sd) * 7) - 3;
+    const w = 6 + ((i * 5 + Math.floor(sd)) % 10);
+    const h = 3 + ((i * 3 + Math.floor(sd)) % 6);
+    ctx.fillStyle = cols[(i + flick) % cols.length];
+    ctx.fillRect(x + ox - (w >> 1), y + oy - (h >> 1), w, h);
+  }
+  // core
+  ctx.fillStyle = '#1a0a12'; ctx.fillRect(x - 7, y - 5, 14, 10);
+  ctx.fillStyle = '#ff5e6e'; ctx.fillRect(x - 5, y - 3, 3, 3); ctx.fillRect(x + 2, y + 1, 3, 3);
+  // garbage text
+  const garbage = ['0x7F', 'NaN', 'ERR', '#$!', 'null', '0x0'];
+  ctx.font = '700 8px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255,120,140,0.8)';
+  ctx.fillText(garbage[(Math.floor(t * 6 + b.seed) + flick) % garbage.length], x - 20, y - 14);
+  ctx.fillText(garbage[(Math.floor(t * 5 + b.seed * 2) + 3) % garbage.length], x + 20, y + 14);
+  // label + timer
+  ctx.font = '800 10px system-ui,sans-serif'; ctx.fillStyle = '#ff6b7a';
+  ctx.fillText('BUG!', x, y - 32);
+  const rem = Math.max(0, 1 - b.age / b.life);
+  ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(x - 16, y + 26, 32, 4);
+  ctx.fillStyle = '#ff5e6e'; ctx.fillRect(x - 16, y + 26, Math.max(0.5, 32 * rem), 4);
+}
+
+function drawPlayer(t) {
+  const p = state.player;
+  // ring under feet
+  ctx.strokeStyle = 'rgba(251,191,36,0.55)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(Math.round(p.x), Math.round(p.y) + 2, 15 + Math.sin(t * 5) * 1.5, 5.5, 0, 0, 7); ctx.stroke();
+  const blink = ((t * 0.8 + 1.3) % 4) < 0.12;
+  const s = 1.12;
+  drawChar(p.x, p.y, {
+    scale: s, color: '#fbbf24', skin: '#f2c9a0', hair: '#3a2a1c', style: 1,
+    walking: !!p.moving, walkPhase: p.walk, blink, happy: true,
+  });
+  const px = Math.round(p.x), py = Math.round(p.y);
+  const headTop = py - Math.round(33 * s);
+  // crown
+  const cy0 = headTop - 3;
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(px - 9, cy0, 18, 6);
+  ctx.fillRect(px - 9, cy0 - 6, 4, 7);
+  ctx.fillRect(px - 2, cy0 - 7, 4, 8);
+  ctx.fillRect(px + 5, cy0 - 6, 4, 7);
+  ctx.fillStyle = '#ef4444'; ctx.fillRect(px - 2, cy0 + 2, 4, 3);
+  // badge
+  ctx.fillStyle = '#38bdf8'; ctx.fillRect(px - 2, py - 17, 4, 4);
+  // label
+  ctx.font = '700 9px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = Math.ceil(ctx.measureText('HEAD ADMIN').width) + 12;
+  const ly = cy0 - 24;
+  ctx.fillStyle = 'rgba(8,12,20,0.9)'; ctx.fillRect(px - Math.ceil(w / 2), ly, w, 14);
+  ctx.fillStyle = '#fbbf24'; ctx.fillRect(px - Math.ceil(w / 2), ly, w, 1); ctx.fillRect(px - Math.ceil(w / 2), ly + 13, w, 1);
+  ctx.fillStyle = '#fde047'; ctx.fillText('HEAD ADMIN', px, ly + 7);
+}
+
+function drawParticles() {
+  for (const p of state.particles) {
+    const al = Math.max(0, p.life / p.max);
+    if (p.type === 'text') {
+      ctx.globalAlpha = Math.min(1, al * 1.6); ctx.fillStyle = p.color;
+      ctx.font = `800 ${p.size}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(p.text, Math.round(p.x), Math.round(p.y)); ctx.globalAlpha = 1;
+    } else if (p.type === 'confetti') {
+      ctx.save(); ctx.globalAlpha = Math.min(1, al * 1.5); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.color; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+    } else if (p.type === 'beam') {
+      ctx.globalAlpha = al; ctx.strokeStyle = p.color; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x2, p.y2); ctx.stroke(); ctx.globalAlpha = 1;
+    } else {
+      ctx.globalAlpha = al; ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x - p.size / 2), Math.round(p.y - p.size / 2), Math.ceil(p.size), Math.ceil(p.size));
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+function draw(t) {
+  ctx.imageSmoothingEnabled = false;
+  drawRoom();
+  drawSign();
+  drawWhiteboard();
+  drawClock();
+  drawCoffeeArea(t);
+  drawServerRack(t);
+  drawPlant(907, 132);
+  drawPlant(48, 594);
+  drawPlant(908, 594);
+  const ordered = [...state.agents].sort((p, q) => p.desk[1] - q.desk[1]);
+  for (const a of ordered) drawDeskAgent(a, t);
+  drawWalkers(t);
+  for (const b of state.bugs) if (!b.dead) drawBug(b, t);
+  drawPlayer(t);
+  // auto-walk destination marker
+  const pl = state.player;
+  if (pl.target) {
+    const r = 5 + Math.sin(t * 8) * 2;
+    ctx.strokeStyle = 'rgba(251,191,36,0.75)'; ctx.lineWidth = 2;
+    ctx.strokeRect(Math.round(pl.target.x - r), Math.round(pl.target.y - r), Math.round(r * 2), Math.round(r * 2));
+  }
+  drawParticles();
+}
+/* ---------- toasts & overlay ---------- */
+function addToast(text, color, ms) {
+  color = color || '#5aa9ff'; ms = ms || 3200;
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast'; el.style.borderLeftColor = color; el.textContent = text;
+  box.appendChild(el);
+  while (box.children.length > 4) box.removeChild(box.firstChild);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, ms);
+}
+
+function updateMilestonesDOM() {
+  document.getElementById('milestones').innerHTML = MILESTONES.map((m, i) =>
+    `<div class="ms ${i < state.milestoneIdx ? 'done' : ''}"><b>${m.at}%</b>${m.label}</div>`).join('');
+}
+
+function showShipOverlay() {
+  const P = state.project;
+  const ov = document.getElementById('overlay');
+  ov.innerHTML = `
+    <div class="ov-card">
+      <div class="ov-emoji">🚀</div>
+      <h2>${P.name} — SHIPPED!</h2>
+      <p class="muted">Run ${state.run} · Head Admin Dev Center</p>
+      <div class="ov-stats">
+        <div><b>${fmtTime(P.time)}</b><span>build time</span></div>
+        <div><b>${state.tasksCompleted}</b><span>tasks done</span></div>
+        <div><b>${state.bugsSquashed}</b><span>bugs squashed</span></div>
+        <div><b>${state.agents.reduce((s, a) => s + a.level, 0)}</b><span>team levels</span></div>
+        <div><b>${state.bugsByAdmin}</b><span>👑 admin squashes</span></div>
+      </div>
+      <button id="ovNew">▶ Start New Game+</button>
+      <button id="ovClose" class="ghost">Keep walking the office</button>
+    </div>`;
+  ov.classList.remove('hidden');
+  document.getElementById('ovNew').onclick = () => { ov.classList.add('hidden'); newGamePlus(); };
+  document.getElementById('ovClose').onclick = () => ov.classList.add('hidden');
+}
+
+/* ---------- roster & detail panel ---------- */
+function initRoster() {
+  const box = document.getElementById('roster');
+  box.innerHTML = '';
+  rosterRefs = {};
+  for (const a of state.agents) {
+    const el = document.createElement('div');
+    el.className = 'roster-item'; el.dataset.id = a.id;
+    el.innerHTML = `
+      <span class="dot" style="background:${a.color};color:${a.color}"></span>
+      <div class="ri-main">
+        <div class="ri-top"><b>${a.name}</b><span class="ri-task"></span></div>
+        <div class="ri-bar"><i style="background:${a.color}"></i></div>
+      </div>
+      <span class="ri-lv">Lv 1</span>`;
+    el.addEventListener('click', () => selectAgent(a.id));
+    box.appendChild(el);
+    rosterRefs[a.id] = {
+      el,
+      task: el.querySelector('.ri-task'),
+      bar: el.querySelector('.ri-bar i'),
+      lv: el.querySelector('.ri-lv'),
+    };
+  }
+}
+
+function selectAgent(id) {
+  state.selected = (state.selected === id) ? null : id;
+  renderDetail();
+  updateUI();
+}
+
+function renderDetail() {
+  const box = document.getElementById('detail');
+  const a = state.agents.find(x => x.id === state.selected);
+  if (!a) {
+    box.innerHTML = `<div class="detail-empty">Walk up to a desk (or click one, or pick from the Team list) to inspect an agent. Give them a <b>☕ espresso boost</b> or spawn a <b>subagent</b> to speed up their task. Squash red <b style="color:#ff6b7a">glitches</b> on the floor for bonus build points.</div>`;
+    return;
+  }
+  box.innerHTML = `
+    <div class="detail-head">
+      <span class="dot big" style="background:${a.color};color:${a.color}"></span>
+      <div><b>${a.name}</b><span class="muted">${a.role}</span></div>
+      <span class="pill" id="dPill">Lv ${a.level}</span>
+    </div>
+    <div class="detail-row"><span>Status</span><b id="dStatus">—</b></div>
+    <div class="detail-row"><span>Current task</span><b id="dTask">—</b></div>
+    <div class="detail-bar"><i id="dBar" style="background:${a.color}"></i></div>
+    <div class="detail-stats">
+      <div><b id="dDone">0</b><span>tasks done</span></div>
+      <div><b id="dLevel">1</b><span>level</span></div>
+      <div><b id="dSpeed">×1.0</b><span>speed mult</span></div>
+      <div><b id="dSubs">0</b><span>subagents</span></div>
+    </div>
+    <div class="detail-actions">
+      <button id="btnBoost">☕ Espresso Boost <kbd>E</kbd></button>
+      <button id="btnSub">➕ Spawn Subagent <kbd>Q</kbd></button>
+    </div>
+    <div class="muted small" id="dSubInfo"></div>`;
+  document.getElementById('btnBoost').onclick = () => boostAgent(a);
+  document.getElementById('btnSub').onclick = () => spawnSub(a);
+}
+
+function statusText(a) {
+  if (a.status === 'done') return '🏁 Shipped';
+  if (a.status === 'coffee') return '☕ Coffee break';
+  if (a.status === 'to_coffee') return '🚶 Coffee run';
+  if (a.status === 'to_desk') return '🚶 Back to desk';
+  return a.boost > 0 ? '⚡ Espresso rush' : '💻 Working';
+}
+
+function updateDetail() {
+  const a = selAgent();
+  const st = document.getElementById('dStatus');
+  if (!a || !st) return;
+  st.textContent = statusText(a);
+  st.style.color = a.status === 'done' ? '#57d98a' : (a.status === 'coffee' || a.status === 'to_coffee') ? '#ffc857'
+    : a.boost > 0 ? '#ff9f5a' : a.color;
+  document.getElementById('dTask').textContent = a.task ? a.task.name : (a.status === 'done' ? '—' : '…');
+  const p = a.task ? Math.min(1, (a.task.done || 0) / a.task.work) * 100 : (a.status === 'done' ? 100 : 0);
+  document.getElementById('dBar').style.width = p.toFixed(1) + '%';
+  document.getElementById('dDone').textContent = a.tasksDone;
+  document.getElementById('dLevel').textContent = a.level;
+  document.getElementById('dPill').textContent = 'Lv ' + a.level;
+  const mult = speedMult(a);
+  const ms = document.getElementById('dSpeed');
+  ms.textContent = '×' + mult.toFixed(2);
+  ms.style.color = a.boost > 0 ? '#ff9f5a' : '#fff';
+  document.getElementById('dSubs').textContent = a.subs.length + '/2';
+  const bb = document.getElementById('btnBoost');
+  bb.disabled = a.boostCd > 0 || state.project.shipped;
+  bb.innerHTML = a.boostCd > 0 ? `☕ Espresso Boost (${a.boostCd.toFixed(1)}s)` : '☕ Espresso Boost <kbd>E</kbd>';
+  const sb = document.getElementById('btnSub');
+  sb.disabled = a.subCd > 0 || a.subs.length >= 2 || state.project.shipped;
+  sb.innerHTML = a.subCd > 0 ? `➕ Spawn Subagent (${a.subCd.toFixed(1)}s)`
+    : a.subs.length >= 2 ? '➕ Spawn Subagent (max 2)' : '➕ Spawn Subagent <kbd>Q</kbd>';
+  let info = '';
+  if (a.boost > 0) info += `⚡ Espresso ×1.6 active — ${a.boost.toFixed(1)}s left. `;
+  if (a.subs.length) info += 'Helpers: ' + a.subs.map(s => `${s.name} (${Math.ceil(s.life - s.t)}s)`).join(', ');
+  if (!info) info = 'Subagents add +45% speed each for 18s, max 2 at once.';
+  document.getElementById('dSubInfo').textContent = info;
+}
+
+/* ---------- live UI ---------- */
+function updateUI() {
+  const P = state.project;
+  const pct = Math.min(100, P.work / P.target * 100);
+  document.getElementById('bigbarFill').style.width = pct.toFixed(1) + '%';
+  document.getElementById('pctText').textContent = Math.floor(pct) + '%';
+  document.getElementById('workText').textContent = `${Math.round(P.work)} / ${P.target} pts`;
+  const badge = document.getElementById('phaseBadge');
+  const ph = phaseInfo(pct);
+  badge.textContent = ph.name; badge.className = 'badge ' + ph.cls;
+
+  const cutoff = state.time - 20;
+  const vel = state.recent.filter(t => t >= cutoff).length * 3;
+  document.getElementById('stVel').textContent = vel;
+  document.getElementById('stTasks').textContent = state.tasksCompleted;
+  document.getElementById('stBugs').textContent = state.bugsSquashed;
+  let eta = '--';
+  if (P.shipped) eta = '0:00';
+  else {
+    const next = state.agents.reduce((s, a) => s + nominalRate(a), 0) * 0.86;
+    if (next > 0) eta = fmtTime(Math.max(0, (P.target - P.work) / next));
+  }
+  document.getElementById('stEta').textContent = eta;
+  document.getElementById('teamMeta').textContent = `${state.agents.length} agents · 👑 ${state.bugsByAdmin} squashed`;
+
+  for (const a of state.agents) {
+    const r = rosterRefs[a.id]; if (!r) continue;
+    r.el.classList.toggle('sel', state.selected === a.id);
+    r.el.classList.toggle('coffee', a.status === 'coffee' || a.status === 'to_coffee');
+    r.task.textContent = a.status === 'coffee' || a.status === 'to_coffee' || a.status === 'to_desk' ? '☕ coffee run'
+      : a.status === 'done' ? 'shipped 🎉' : a.task ? a.task.name : '…';
+    const p = a.task ? Math.min(1, (a.task.done || 0) / a.task.work) * 100 : (a.status === 'done' ? 100 : 0);
+    r.bar.style.width = p.toFixed(1) + '%';
+    r.lv.textContent = 'Lv ' + a.level;
+  }
+  updateDetail();
+}
+
+/* ---------- velocity sparkline ---------- */
+const sparkCanvas = document.getElementById('spark');
+const sparkCtx = sparkCanvas.getContext('2d');
+
+function drawSpark() {
+  const c = sparkCtx, w = sparkCanvas.width, h = sparkCanvas.height;
+  c.clearRect(0, 0, w, h);
+  const hist = state.history;
+  const max = Math.max(12, ...hist, 1);
+  c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 1;
+  for (let i = 1; i < 3; i++) {
+    const y = Math.floor(h - 6 - (h - 14) * (i / 3)) + 0.5;
+    c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();
+  }
+  document.getElementById('sparkMax').textContent = 'peak ' + Math.round(max) + '/min';
+  if (hist.length < 2) return;
+  const stepX = w / 59;
+  const pts = hist.map((v, i) => [w - (hist.length - 1 - i) * stepX, h - 6 - (h - 14) * (v / max)]);
+  const grad = c.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, 'rgba(90,169,255,0.35)'); grad.addColorStop(1, 'rgba(90,169,255,0)');
+  c.beginPath(); c.moveTo(pts[0][0], h - 6);
+  for (const [px, py] of pts) c.lineTo(px, py);
+  c.lineTo(pts[pts.length - 1][0], h - 6); c.closePath();
+  c.fillStyle = grad; c.fill();
+  c.beginPath();
+  pts.forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py));
+  c.strokeStyle = '#5aa9ff'; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke();
+  const [lx, ly] = pts[pts.length - 1];
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(lx, ly, 3, 0, 7); c.fill();
+}
+
+/* ---------- input ---------- */
+function canvasPos(ev) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (ev.clientX - rect.left) * (W / rect.width),
+    y: (ev.clientY - rect.top) * (H / rect.height),
+  };
+}
+function bugAt(x, y) {
+  for (const b of state.bugs) {
+    if (!b.dead && Math.hypot(b.x - x, b.y - y) < 30) return b;
+  }
+  return null;
+}
+function agentAt(x, y) {
+  for (const a of state.agents) {
+    const [cx, cy] = a.desk;
+    if (Math.abs(x - cx) <= 88 && y >= cy - 44 && y <= cy + 84) return a;
+  }
+  return null;
+}
+
+canvas.addEventListener('click', ev => {
+  const p = canvasPos(ev);
+  const b = bugAt(p.x, p.y);
+  if (b) { squashBug(b, 'admin'); state.bugs = state.bugs.filter(x => !x.dead); return; }
+  const a = agentAt(p.x, p.y);
+  if (a) {
+    state.selected = a.id;
+    state.player.target = { x: a.desk[0], y: a.desk[1] + 64 };
+    renderDetail(); updateUI();
+    return;
+  }
+  if (canStand(p.x, p.y, PLAYER_R)) {
+    state.player.target = { x: p.x, y: p.y };
+    if (state.selected && state.player.target) {
+      state.selected = null; renderDetail(); updateUI();
+    }
+  }
+});
+canvas.addEventListener('mousemove', ev => {
+  const p = canvasPos(ev);
+  canvas.style.cursor = (bugAt(p.x, p.y) || agentAt(p.x, p.y)) ? 'pointer' : 'crosshair';
+});
+
+function togglePause() {
+  state.paused = !state.paused;
+  document.getElementById('btnPause').textContent = state.paused ? '▶ Resume' : '⏸ Pause';
+}
+document.getElementById('btnPause').addEventListener('click', togglePause);
+document.querySelectorAll('#speedSeg button').forEach(b => {
+  b.addEventListener('click', () => {
+    state.speedMul = Number(b.dataset.sp);
+    document.querySelectorAll('#speedSeg button').forEach(x => x.classList.toggle('on', x === b));
+  });
+});
+document.getElementById('btnBench').addEventListener('click', runBenchmark);
+document.getElementById('btnNew').addEventListener('click', newGamePlus);
+
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'arrowup' || k === 'arrowdown' || k === 'arrowleft' || k === 'arrowright' || k === ' ') e.preventDefault();
+  keys.add(k);
+  if (e.repeat) return;
+  if (k === ' ') togglePause();
+  if (k === 'e') { const a = selAgent(); if (a) boostAgent(a); }
+  if (k === 'q') { const a = selAgent(); if (a) spawnSub(a); }
+});
+window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur', () => keys.clear());
+
+/* ---------- main loop ---------- */
+let lastTs = 0, lastUiAt = 0;
+function frame(ts) {
+  const t = ts / 1000;
+  const rawDt = lastTs ? Math.min(0.05, t - lastTs) : 0;
+  lastTs = t;
+  if (!state.paused) {
+    update(rawDt * state.speedMul);
+    movePlayer(rawDt);
+  }
+  draw(state.visT);
+  if (t - lastUiAt > 0.1) { lastUiAt = t; updateUI(); drawSpark(); }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- init ---------- */
+initRoster();
+renderDetail();
+updateMilestonesDOM();
+for (const a of state.agents) a.task = makeTask(a);
+updateUI();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
